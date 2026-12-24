@@ -5,7 +5,7 @@ Eight free voices in four pairs: a drone synthesizer for the **M-VAVE FM-1**, by
 
 ![TUNE](docs/shots/tune.png) ![SORGENTE](docs/shots/sorgente.png) ![MANI](docs/shots/mani.png)
 
-**Version 0.2.0**: Bluetooth, USB controllers, profiles for the SMC-Mixer and the SMK-25. 0.1.0 was tested on a real FM-1; 0.2.0 only in the emulator so far.
+**Version 0.2.0**: Bluetooth, USB controllers, profiles for the SMC-Mixer and the SMK-25. 0.1.0 was tested on a real FM-1; 0.2.0 only in the emulator so far. 0.1.0 is still in [`dist/0.1.0`](dist/0.1.0).
 
 ## What it is
 

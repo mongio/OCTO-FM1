@@ -5,7 +5,7 @@ Otto voci libere in quattro coppie: un drone synth per **M-VAVE FM-1**, di Mario
 
 ![TUNE](docs/shots/tune.png) ![SORGENTE](docs/shots/sorgente.png) ![MANI](docs/shots/mani.png)
 
-**Versione 0.2.0**: Bluetooth, controller USB, profili per SMC-Mixer e SMK-25. La 0.1.0 è provata su un FM-1 vero; la 0.2.0 per ora solo nell'emulatore.
+**Versione 0.2.0**: Bluetooth, controller USB, profili per SMC-Mixer e SMK-25. La 0.1.0 è provata su un FM-1 vero; la 0.2.0 per ora solo nell'emulatore. La 0.1.0 resta in [`dist/0.1.0`](dist/0.1.0).
 
 ## Che cos'è
 
