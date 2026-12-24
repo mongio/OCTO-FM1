@@ -1,7 +1,7 @@
 """docs/shots: the pages as the firmware draws them"""
 import subprocess
 from PIL import Image
-P="tune - level - mod - tempo forma incrocio sorgente lfo delay moddelay distorsione mani audio midi sistema".split()
+P="tune - level - mod - tempo forma incrocio sorgente lfo delay moddelay distorsione mani audio midi usb bluetooth sistema".split()
 L=["300 btn 1","400 midi 0xC0 2 0","600 btn 13"]; t=6000; T={}
 for p in P:
     if p!='-': L.append(f"{t} shot"); T[p]=t

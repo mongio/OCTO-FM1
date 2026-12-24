@@ -1,0 +1,5 @@
+USB-MIDI host for OCTO (usb.c, usb_host.c, usb_host_desc.h), MPL-2.0. See LICENSE.
+Taken from GRANA 2.0.3's copy (from MARIO MIC LAB / felucca-bsp): Leo Kuroshita (Hugelton Instruments), Adrien Tibi
+(Recursive Field Instruments), Kerem Kilic (Ellic Studio) and contributors. The audio and disk hosts are left out.
+Changed for OCTO: what arrives goes to the application's own queue (UH_IN_HOOK), SysEx included; a hub's port that does
+not answer is tried again.

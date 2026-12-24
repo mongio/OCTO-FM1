@@ -68,7 +68,19 @@ static volatile uint32_t fm1_ms;                /* milliseconds since power-on (
 #define FELUCCA_CDC 0
 #define FELUCCA_UAC 1
 #define FELUCCA_UART 1                          /* GRANA 1.2: MIDI IN on the TRS jack */
-#include "usb.c"
+/* OCTO 0.2: the USB port as a host too, for one USB-MIDI controller (usbhost/, from GRANA). Its messages, SysEx included,
+ * go to a queue of their own (octo_ports.c reads it): never to the updater's or the editor's parser */
+#define USB_WORK
+#define FELUCCA_USB_HOST 1
+#define FELUCCA_USB_HOST_NAME 1
+#define FELUCCA_USB_MANUFACTURER "Mario Texture"
+#define FELUCCA_USB_PRODUCT "OCTO FM-1"
+#define UHQ 128u
+static uint32_t uh_in_q[UHQ];
+static volatile uint32_t uhi_w, uhi_r;
+#define UH_IN_ROOM() (UHQ - (uhi_w - uhi_r) >= 16u)
+#define UH_IN_HOOK(p) do { uh_in_q[uhi_w % UHQ] = (p); RING_PUBLISH(); uhi_w++; } while (0)
+#include "usbhost/usb.c"
 #include "midi_uart.c"
 
 /* ---- flash: read anywhere; erase / program only the update's staging area and the settings sector */
@@ -223,7 +235,9 @@ static int midi_get(uint8_t *st, uint8_t *d1, uint8_t *d2)   /* 1: a message (st
 }
 static void midi_send(uint32_t st, uint32_t d1, uint32_t d2)   /* from the main loop (the audio ISR sends the clock) */
 {
-    uint32_t f = irq_save();
+    uint32_t f;
+    if (uh.on) return;                          /* a controller listens: nothing of the keys to it (ctl_out, octo_ports.c) */
+    f = irq_save();
     midi_out_event((st >> 4) | st << 8 | (d1 & 0x7Fu) << 16 | (d2 & 0x7Fu) << 24);
     irq_restore(f);
 }
@@ -252,12 +266,15 @@ void fm1_timer5_irq(void)
     if (++sub == 10u)
         sub = 0;
     if (in_audio) {
-        if (usb_due)
-            uac_service();
+        if (usb_due) {
+            if (uh.on) { if (uh.run) uh_poll(); }
+            else uac_service();
+        }
         return;
     }
     if (owed) {
-        usb_poll();
+        if (uh.on) { if (uh.run) uh_poll(); }   /* the port is a host: the controller's endpoints */
+        else usb_poll();
         uart_midi_poll();                       /* the TRS jack, into the same ring */
     }
     owed = 0;
@@ -308,6 +325,7 @@ static void platform_poll(void)
     static uint32_t batt_t;
     int32_t a;
     fm1_wdt_feed();
+    usb_host_task(fm1_ms);
     usb_retry(fm1_ms);
     {   /* the app's own SysEx (F0 7D 47 52 ...: GRANA's presets), before the updater looks at the frame */
         const uint8_t *p;

@@ -69,7 +69,7 @@ static void touch_caso(uint32_t v)                      /* CASO TUNE: each touch
 static void silence(void)
 {
     uint32_t v;
-    hold_mask = 0; auto_mask = 0; midi_mask = 0; auto_on = 0; pedal = 0; press = 0;
+    hold_mask = 0; auto_mask = 0; midi_mask = 0; ctl_mask = 0; auto_on = 0; pedal = 0; press = 0;
     for (v = 0; v < NV; v++) note_down[v] = 0;
     sil_t = fm1_ms ? fm1_ms : 1u;
     engine_update();
@@ -220,12 +220,11 @@ static void save_to(uint32_t dst)
 
 /* ---- MIDI */
 static int white_sensor(uint32_t n) { static const int8_t W[13] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6, 7}; return n >= 60u && n <= 72u ? W[n - 60u] : -1; }
-static void midi_in(uint32_t st, uint32_t d1, uint32_t d2)
+static void midi_do(uint32_t st, uint32_t d1, uint32_t d2)
 {
     uint32_t hi = st & 0xF0u;
     int v;
     if (st >= 0xF0u) return;
-    if (store.rx && (st & 15u) != store.rx - 1u) return;
     midi_n++; midi_last = st << 16 | d1 << 8 | d2;
     if (hi == 0x90u || hi == 0x80u) {
         int on = hi == 0x90u && d2;
@@ -243,10 +242,15 @@ static void midi_in(uint32_t st, uint32_t d1, uint32_t d2)
     } else if (hi == 0xD0u) { press = (uint8_t)d1; engine_gates(); }
     else if (hi == 0xB0u) {
         if (d1 == 1u) { press = (uint8_t)d2; engine_gates(); }
-        else if (d1 == 64u) { if (par[P_MODE]) pedal_set(d2 >= 64u); else { hold_mask = d2 >= 64u ? (uint8_t)(hold_mask | midi_mask | key_mask) : 0; engine_gates(); } }
+        else if (d1 == 64u) { if (par[P_MODE]) pedal_set(d2 >= 64u); else { hold_mask = d2 >= 64u ? (uint8_t)(hold_mask | midi_mask | key_mask | ctl_mask) : 0; engine_gates(); } }
         else if (d1 == 120u || d1 == 123u) silence();
         else if ((d1 >= 20u && d1 < 20u + NP) || d1 == 84u) { uint32_t p = d1 == 84u ? P_D1 : d1 - 20u; param_set(p, PD[p].lo + ((PD[p].hi - PD[p].lo) * (int32_t)d2 + 63) / 127); }
     } else if (hi == 0xC0u && d1 < NPRESET) { pend_preset = -1; preset_recall(d1); }
+}
+
+static void midi_in(uint32_t st, uint32_t d1, uint32_t d2)   /* the computer, the TRS jack, a controller in MIDI: CANALE counts */
+{
+    if (!store.rx || (st & 15u) == store.rx - 1u) midi_do(st, d1, d2);
 }
 
 /* ---- the editor: every preset out (21), one in (23), the end (24), as GRANA's and VIRGO's protocol; the hello (30) */
@@ -296,6 +300,8 @@ static void app_sysex(const uint8_t *p, uint32_t n)
 /* ---- the loop */
 static uint32_t prev_keys, intro_t0, intro = 1;
 static void goto_page(uint32_t p) { page = p % NPAGE; t_touch[last_knob] = 0; dirty_hdr = 1; dirty_row = 1; }
+#include "octo_ctl.c"
+#include "octo_ports.c"
 static void app_setup(void)
 {
     uint32_t k;
@@ -333,7 +339,7 @@ static void led_refresh(void)
 {
     uint32_t k, lit = 0;
     if (par[P_MODE] == 0) {
-        uint32_t on = hold_mask | key_mask | auto_mask | midi_mask;
+        uint32_t on = hold_mask | key_mask | auto_mask | midi_mask | ctl_mask;
         for (k = 0; k < 8u; k++) { if (on >> k & 1u) lit |= 1u << K_WHITE[k]; if (hold_mask >> k & 1u) lit |= 1u << K_WHITE[8u + k]; }
         for (k = 0; k < 27u; k++) if (key_sens(k) & (key_sens(k) - 1u)) { if ((prev_keys >> k & 1u)) lit |= 1u << k; }
     } else {
@@ -359,6 +365,7 @@ static void led_refresh(void)
 }
 static void set_knob(uint32_t k, int32_t d)
 {
+    if (IS_PORT) { port_knob(k, d); return; }
     if (page == PG_SYS) { if (!k) { store.voices = d > 0 ? 8u : 4u; engine_update(); } }
     else if (k == 0u) { int32_t c = store.rx + (d > 0 ? 1 : -1); store.rx = (uint8_t)(c < 0 ? 0 : c > 16 ? 16 : c); }
     else if (k == 1u) { int32_t c = store.light + (d > 0 ? 1 : -1); store.light = (uint8_t)(c < 0 ? 0 : c > 2 ? 2 : c); key_light_apply(); }
@@ -422,17 +429,12 @@ static void app_step(void)
     if (b & (1u << BTN_LFO)) goto_page(PG_LFO);
     if (b & (1u << BTN_FX)) goto_page(page == PG_DEL ? PG_DMOD : page == PG_DMOD ? PG_DIST : PG_DEL);
     if (b & (1u << BTN_ARP)) goto_page(PG_AUTO);
-    if (b & (1u << BTN_GLO)) goto_page(page == PG_AUD ? PG_MIDI : page == PG_MIDI ? PG_SYS : PG_AUD);
-    if (b & (1u << BTN_PLAY)) { auto_on = !auto_on; if (auto_on && !par[P_ADENS]) param_set(P_ADENS, 40); say(auto_on ? "MANI: SUONANO" : "MANI: FERME", 0); }
-    if (b & (1u << BTN_REC)) {
-        uint32_t all = store.voices == 4u ? 0x0Fu : 0xFFu;
-        if (par[P_MODE]) { pedal_set(!pedal); say(pedal ? "HOLD: LE NOTE RESTANO" : "HOLD: SPENTO", 0); }
-        else if (hold_mask) { hold_mask = 0; engine_gates(); say("HOLD: NESSUNA", 0); }
-        else { hold_flip(all); say("HOLD: TUTTE", 0); }
-    }
-    if ((b & (1u << BTN_OCT_DOWN)) && store.oct > 0u) { store.oct--; settings_touch(); engine_update(); dirty_row = 1; }
-    if ((b & (1u << BTN_OCT_UP)) && store.oct < 6u) { store.oct++; settings_touch(); engine_update(); dirty_row = 1; }
-    if (b & (3u << BTN_OCT_DOWN)) { char s[8], *e = s; int32_t o = (int32_t)store.oct - 3; if (o < 0) { *e++ = '-'; o = -o; } else if (o) *e++ = '+'; cat_u(e, (uint32_t)o); say("OTTAVA ", s); }
+    if (b & (1u << BTN_GLO)) goto_page(page >= PG_AUD && page < PG_SYS ? page + 1u : PG_AUD);
+    if (b & (1u << BTN_PLAY)) act_hands(!auto_on);
+    if (b & (1u << BTN_REC)) act_hold_all();
+    if (page == PG_BT && (b & (1u << BTN_OCT_UP))) bt_confirm();   /* on the BLUETOOTH page OCT+ is the yes */
+    else if (b & (1u << BTN_OCT_UP)) act_octave(1);
+    if (b & (1u << BTN_OCT_DOWN)) act_octave(-1);
     if (b & (1u << BTN_SAVE)) {
         if (!save_mode) { save_mode = 1; save_dest = pend_preset >= 0 ? (uint32_t)pend_preset : cur_preset; t_savehold = 0; lmsg[0] = 0; t_lmsg = 0; name_start(); }
         else if (!pr[save_dest].used) { save_mode = 0; save_to(save_dest); dirty_row = 1; }
@@ -464,8 +466,9 @@ static void app_step(void)
     if (pend_preset >= 0 && fm1_ms - t_pend >= 350u) { d = pend_preset; pend_preset = -1; preset_recall((uint32_t)d); }
 
     while (midi_get(&st, &d1, &d2)) midi_in(st, d1, d2);
+    ports_step();
 #if !defined(DINGHY_HOST) && !defined(GRANA_WEB)
-    fm1_app_ctx = page | (uint32_t)hold_mask << 8 | (uint32_t)par[P_MODE] << 16;   /* in the crash report */
+    fm1_app_ctx = page | (uint32_t)hold_mask << 8 | (uint32_t)par[P_MODE] << 16 | (uint32_t)bt_on << 24 | (uint32_t)bt_up << 25 | (uint32_t)uh.on << 26 | (uint32_t)uh.run << 27;   /* in the crash report */
 #endif
     auto_step();
     if (sil_t && fm1_ms - sil_t > 2500u) { sil_t = 0; engine_update(); }
@@ -477,7 +480,7 @@ static void app_step(void)
         if (gov >= gov_max) { gov_max = gov; t_gv = fm1_ms; } else if (fm1_ms - t_gv > 4000u) gov_max = gov;
         if (lim_hits != lh) { lh = lim_hits; t_lh = fm1_ms; lim_seen = 1; } else if (fm1_ms - t_lh > 1500u) lim_seen = 0;
     }
-    if (fm1_ms - t_hist >= 60u) { t_hist = fm1_ms; gate_hist[gate_w] = (uint8_t)(hold_mask | key_mask | auto_mask | midi_mask);
+    if (fm1_ms - t_hist >= 60u) { t_hist = fm1_ms; gate_hist[gate_w] = (uint8_t)(hold_mask | key_mask | auto_mask | midi_mask | ctl_mask);
         if (par[P_MODE]) for (k = 0; k < NV; k++) if (note_down[k]) gate_hist[gate_w] |= (uint8_t)(1u << k);
         gate_w = (gate_w + 1u) % 240u; }
     led_refresh();
@@ -490,7 +493,7 @@ static void app_step(void)
         int pop = knob_pop();
         if (pop != pop_was) { pop_was = pop; dirty_row = 1; }
         for (k = 0; k < NV; k++) s = s * 13u + (uint32_t)(vis_env[k] * 11 / 32767);
-        s += hold_mask * 7919u + gov_max * 3u + lim_seen + batt_state() * 101u;
+        s += (v_mute | (uint32_t)v_solo << 8) * 31u + (port_mark_of(0) + port_mark_of(1) * 3u) * 1000003u + hold_mask * 7919u + gov_max * 3u + lim_seen + batt_state() * 101u;
         if (s != sig && fm1_ms - t_hdr > 60u) { sig = s; t_hdr = fm1_ms; dirty_hdr = 1; }
     }
     if (save_mode != was_saving) { was_saving = save_mode; dirty_row = 1; }

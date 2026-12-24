@@ -92,7 +92,7 @@
 
   <section>
     <h2>Installa sull’FM-1</h2>
-    <p>Collega l’FM-1 via USB e usa Chrome o Edge. OCTO prende il posto del firmware che c’è ora; per tornare indietro basta reinstallare l’altro. I preset di GRANA e di VIRGO restano dove sono.</p>
+    <p>Collega l’FM-1 via USB e usa Chrome o Edge. Se hai già OCTO 0.2 e la porta USB è su CONTROLLER, rimettila su COMPUTER (GLO, pagina USB, knob 1). OCTO prende il posto del firmware che c’è ora; per tornare indietro basta reinstallare l’altro. I preset di GRANA e di VIRGO restano dove sono.</p>
     <div class="actions"><button id="install" type="button">Installa OCTO</button><button id="download" class="ghost" type="button">Scarica il pacchetto .fwsc</button></div>
     <p class="warn" id="installWarn">Aggiornamento in corso: resta su questa scheda e non scollegare il cavo.</p>
     <div class="progress" id="progress"><div class="fill" id="progressFill"></div></div>
@@ -117,13 +117,28 @@
   </section>
 
   <section>
+    <h2>SMC-Mixer e SMK-25</h2>
+    <p>Un controller via Bluetooth e uno via USB, anche insieme. Il profilo si sceglie da solo dal nome.</p>
+    <dl>
+      <dt>Bluetooth</dt><dd>GLO fino a BLUETOOTH. OCT+ lo accende e cerca per 10 secondi; il knob 2 sceglie il controller, OCT+ lo collega. OCTO se lo ricorda. AVVIO su SI lo accende da solo.</dd>
+      <dt>USB</dt><dd>GLO fino a USB, knob 1 su CONTROLLER. L’FM-1 non dà corrente: serve un hub USB alimentato. Mentre la porta è su CONTROLLER il computer non vede l’FM-1.</dd>
+      <dt>SMC-Mixer: fader 1–8</dt><dd>LEVEL delle voci 1–8. Il fader prende il valore quando ci passa sopra.</dd>
+      <dt>SMC-Mixer: manopole 1–8</dt><dd>Gli otto parametri della pagina: TUNE 1–8, MOD 1–8, TEMPO e FORMA, e così via. TUNE: piano due centesimi, veloce salti grandi.</dd>
+      <dt>SMC-Mixer: tasti</dt><dd>MUTE e SOLO della voce, REC il suo HOLD, il quadratino una pagina (TUNE, MOD, TEMPO, INCROCIO, LFO, DELAY, DISTORSIONE, MANI). PLAY le mani, REC tutti gli HOLD, pausa il silenzio; frecce: pagine, preset, ottava, accordature.</dd>
+      <dt>SMK-25: pad</dt><dd>Banco A: le voci 1–8, con la forza del dito. Banco B: i loro HOLD.</dd>
+      <dt>SMK-25: tasti</dt><dd>In ORGANICO i bianchi della prima ottava, Do in cima compreso, sono le voci 1–8; quelli dopo gli HOLD 1–7; i neri le coppie. In NOTE 4 e NOTE 8 suonano note.</dd>
+      <dt>SMK-25: il resto</dt><dd>Manopole: gli otto parametri della pagina. Striscia pitch: due semitoni su tutto. Striscia mod: la pressione. PLAY le mani, STOP le ferma e poi fa silenzio, REC tutti gli HOLD, avanti e indietro i preset, pedale HOLD.</dd>
+    </dl>
+  </section>
+
+  <section>
     <h2>Le pagine</h2>
     <div class="shots" id="shots"></div>
   </section>
 
   <section>
     <h2>Crediti</h2>
-    <p class="fine">OCTO è software libero (GPL-3.0). Nasce dall’idea dei synth organici a voci accoppiate, come quelli di SOMA Laboratory, a cui non è legato; codice e grafica sono originali. Usa la piattaforma di Felucca (Leo Kuroshita, Hügelton Instruments), Dinghy (zvenson) e VIRGO (Mario Texture). Caratteri Inter e Terminus (SIL OFL). Scritto con l’aiuto di Claude.</p>
+    <p class="fine">OCTO è software libero (GPL-3.0). Nasce dall’idea dei synth organici a voci accoppiate, come quelli di SOMA Laboratory, a cui non è legato; codice e grafica sono originali. Usa la piattaforma di Felucca (Leo Kuroshita, Hügelton Instruments), Dinghy (zvenson) e VIRGO (Mario Texture). Bluetooth: Optimist (w0ts), con idee da fm1-dock (Joakim Eriksson) e Hortator (DeadActive). Host USB: Adrien Tibi e Kerem Kilic. Caratteri Inter e Terminus (SIL OFL). Scritto con l’aiuto di Claude.</p>
   </section>
 </main>
 <script id="worklet" type="text/plain">
@@ -140,14 +155,18 @@ class Octo extends AudioWorkletProcessor {
       this.e = e;
       e.presets_out(); this.port.postMessage({ type: 'presets', p: this.user().slice() });
       this.port.postMessage({ type: 'ready' });
+      for (const w of this.wait || []) e.ctl_link(w.port, w.mode);
       return;
     }
     const e = this.e;
-    if (!e) return;
+    if (!e) { if (d.type === 'link') (this.wait = this.wait || []).push(d); return; }
     if (d.type === 'keys') e.keys(d.mask >>> 0);
     else if (d.type === 'button') e.button(d.id, d.down ? 1 : 0);
     else if (d.type === 'enc') e.enc(d.id, d.d);
     else if (d.type === 'midi') e.midi(d.st, d.d1, d.d2);
+    else if (d.type === 'link') e.ctl_link(d.port, d.mode);
+    else if (d.type === 'lost') e.ctl_lost(d.port);
+    else if (d.type === 'ctl') e.ctl_in(d.port, d.pkt >>> 0);
     else if (d.type === 'master') e.master(d.q15);
     else if (d.type === 'pset') { this.user().set(d.p); e.presets_in(); e.presets_out(); this.port.postMessage({ type: 'presets', p: this.user().slice() }); }
   }
@@ -197,7 +216,9 @@ const SHOT_TXT = {
   mani: ['MANI (ARP)', 'Le mani automatiche: quanto spesso, quanto a lungo, quanto stonano. DERIVA è il lento vagare di ogni voce.'],
   audio: ['AUDIO (GLO)', 'Volume, larghezza stereo e il modo dei TASTI.'],
   midi: ['MIDI (GLO ×2)', 'Canale, luce dei tasti, knob in grande, HOLD richiamati dai preset (di partenza no).'],
-  sistema: ['SISTEMA (GLO ×3)', 'Carico del processore, batteria, chip di memoria, preset liberi, 4 oppure 8 voci.'],
+  usb: ['USB (GLO ×3)', 'La porta per il computer o per un controller, il suo profilo, e come parte all’accensione.'],
+  bluetooth: ['BLUETOOTH (GLO ×4)', 'Acceso o spento, quale controller, il profilo, e se accenderlo da solo.'],
+  sistema: ['SISTEMA (GLO ×5)', 'Carico del processore, batteria, chip di memoria, preset liberi, 4 oppure 8 voci.'],
 };
 for (const [k, b] of Object.entries(SHOTS)) {
   const f = document.createElement('figure'), t = SHOT_TXT[k];
@@ -328,7 +349,7 @@ const WASM_B64 = "__WASM_B64__";
 const v8 = (n, a) => [0, 1, 2, 3].map((i) => `${n} ${a + i}`), v4 = (n) => ['1-2', '3-4', '5-6', '7-8'].map((p) => `${n} ${p}`);
 const PAGEK = [v8('TUNE', 1), v8('TUNE', 5), v8('LEVEL', 1), v8('LEVEL', 5), v8('MOD', 1), v8('MOD', 5), v4('TEMPO'), v4('FORMA'), v4('INCR.'), v4('SORG.'),
   ['LFO A', 'LFO B', 'UNIONE', 'VIBRATO'], ['DELAY 1', 'DELAY 2', 'RITORNO', 'MIX'], ['MOD 1', 'MOD 2', 'CHI', 'SCAMBIO'], ['DRIVE', 'MIX', 'TONO', 'RETROAZ.'],
-  ['MANI', 'DURATA', 'CASO', 'DERIVA'], ['VOLUME', 'LARGH.', 'TASTI', '–'], ['CANALE', 'LUCE', 'GRANDE', 'HOLD PR.'], ['VOCI', '–', '–', '–']];
+  ['MANI', 'DURATA', 'CASO', 'DERIVA'], ['VOLUME', 'LARGH.', 'TASTI', '–'], ['CANALE', 'LUCE', 'GRANDE', 'HOLD PR.'], ['PORTA', 'PROFILO', 'AVVIO', '–'], ['ACCESO', 'CHI', 'PROFILO', 'AVVIO'], ['VOCI', '–', '–', '–']];
 let node = null, ctx = null, keysMask = 0, engineOn = false, mode = -1, cur = -1, presets = null;
 const send = (m) => { if (node) node.port.postMessage(m); };
 const sn = (t) => { $('simNote').textContent = t; };
@@ -353,7 +374,7 @@ knob($('kAlgo'), 'ALGORITHM', 'accordature', (d) => send({ type: 'enc', id: 1, d
 const klab = [];
 for (let i = 0; i < 4; i++) { const d = document.createElement('div'); d.className = 'kn'; $('k4').appendChild(d); klab.push(knob(d, 'KNOB ' + (i + 1), PAGEK[0][i], (dd) => send({ type: 'enc', id: 2 + i, d: dd }))); }
 const BTN = [[2, 'FX'], [3, 'SEL'], [4, 'ENV'], [5, 'LFO'], [6, 'EDIT'], [7, 'GLO'], [8, 'HOME'], [9, 'SAVE'], [10, 'ARP'], [11, 'SEQ'], [12, 'PLAY'], [13, 'REC']];
-const BHELP = { 0: 'Un’ottava sotto.', 1: 'Un’ottava sopra.', 2: 'FX: delay, modulazione del delay, distorsione.', 3: 'SEL: i livelli delle voci.', 4: 'ENV: tempo e forma delle coppie.', 5: 'LFO: i due LFO.', 6: 'EDIT: la modulazione delle voci.', 7: 'GLO: audio, MIDI, sistema.',
+const BHELP = { 0: 'Un’ottava sotto.', 1: 'Un’ottava sopra.', 2: 'FX: delay, modulazione del delay, distorsione.', 3: 'SEL: i livelli delle voci.', 4: 'ENV: tempo e forma delle coppie.', 5: 'LFO: i due LFO.', 6: 'EDIT: la modulazione delle voci.', 7: 'GLO: audio, MIDI, USB, Bluetooth, sistema.',
   8: 'HOME: l’intonazione delle voci. Tenuto premuto: silenzio.', 9: 'SAVE: scegli il posto con PRESETS, il nome con i knob, poi ancora SAVE (tenuto, se il posto è occupato).', 10: 'ARP: le mani automatiche.', 11: 'SEQ: incrocio e sorgente delle coppie.', 12: 'PLAY: le mani suonano da sole.', 13: 'REC: HOLD su tutte le voci, o su nessuna.' };
 const HINT0 = 'Tocca gli otto tasti a sinistra; quelli a destra tengono la voce accesa.';
 $('hint').textContent = HINT0;
@@ -455,7 +476,19 @@ $('power').addEventListener('click', async () => {
     } catch (_) { startOnPage(); }
     node.port.postMessage({ type: 'wasm', bytes: b64bytes(WASM_B64), store: loadStore() });
     if (navigator.requestMIDIAccess) navigator.requestMIDIAccess().then((acc) => {
-      for (const i of acc.inputs.values()) if (!/fm-1|felucca/i.test(i.name || '')) i.addEventListener('midimessage', (m) => { const [a, b, c] = m.data; if (a < 0xF0) send({ type: 'midi', st: a, d1: b || 0, d2: c || 0 }); });
+      /* an SMC-Mixer or an SMK-25 plugged into the computer plays its own profile, as on the FM-1 (0.2) */
+      const taken = [false, false];
+      for (const i of acc.inputs.values()) {
+        const n = i.name || '', mode = /smc.?mix/i.test(n) ? 1 : /smk.?25/i.test(n) ? 2 : 0;
+        if (/fm-1|felucca/i.test(n)) continue;
+        if (mode && !taken[mode - 1]) {
+          const port = mode === 1 ? 1 : 0;
+          taken[mode - 1] = true;
+          send({ type: 'link', port, mode });
+          i.addEventListener('midimessage', (m) => { const [a, b, c] = m.data; if (a < 0xF0) send({ type: 'ctl', port, pkt: (a >> 4 | a << 8 | (b || 0) << 16 | (c || 0) << 24) >>> 0 }); });
+          i.addEventListener('statechange', () => send(i.state === 'connected' ? { type: 'link', port, mode } : { type: 'lost', port }));
+        } else if (!mode) i.addEventListener('midimessage', (m) => { const [a, b, c] = m.data; if (a < 0xF0) send({ type: 'midi', st: a, d1: b || 0, d2: c || 0 }); });
+      }
     }).catch(() => {});
   } catch (err) { sn('Non riesco ad avviare l’audio: ' + err.message + '. Prova con Chrome o Edge aggiornati.'); }
 });

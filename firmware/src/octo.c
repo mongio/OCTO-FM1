@@ -6,7 +6,7 @@
  *                  whites are the pair. NOTE 4: a note plays a pair; NOTE 8: a note plays a voice.
  *   HOME TUNE   SEL LEVEL   EDIT MOD      an encoder a voice, 1-4 and 5-8 (the button again)
  *   ENV TEMPO, FORMA    SEQ INCROCIO, SORGENTE      an encoder a pair
- *   LFO LFO     FX DELAY, DELAY MOD, DISTORSIONE     ARP DERIVE     GLO AUDIO, MIDI, SISTEMA
+ *   LFO LFO     FX DELAY, DELAY MOD, DISTORSIONE     ARP DERIVE     GLO AUDIO, MIDI, USB, BLUETOOTH, SISTEMA
  *   PLAY the hands that play by themselves     REC every HOLD on / off     HOME held: silence
  *   ALGORITHM the tunings     PRESETS, SAVE 48 presets     SELECT the pages     OCT- OCT+ the octave
  * Integers only (no FPU, no libgcc). */
@@ -72,13 +72,21 @@ static uint8_t edited;
 /* ---- the settings (not in the presets) */
 #define SET_VER 1u
 #define SET_MAGIC 0x5443544Fu                           /* "OTCT" */
-static struct { uint8_t ver, cur, oct, rx, light, big, keep, voices, autop, rs[7]; } store;
+#define SET_OLD 16u                                     /* 0.1's settings: the first 16 bytes of these */
+static struct {
+    uint8_t ver, cur, oct, rx, light, big, keep, voices, autop, usb_mode, usb_auto, bt_mode, bt_auto, bt_dev_ok, bt_dev_rand, rs;
+    uint8_t bt_dev_addr[6];                             /* 0.2: the controller remembered, the radio's trims as stock left them */
+    char bt_dev_name[22];
+    uint8_t bt_kept[112], rs2[36];
+} store;
 static uint32_t set_dirty, t_set;
 static void settings_touch(void) { set_dirty = 1; t_set = fm1_ms; }
 #define OCT_SEMI ((int32_t)store.oct * 12 - 36)
 
 /* ---- who holds each voice */
 static uint8_t hold_mask, key_mask, auto_mask, midi_mask, auto_on;
+static uint8_t ctl_mask, v_mute, v_solo;                /* 0.2, the controllers: their hands; MUTE and SOLO (not saved) */
+static int32_t bend_ct;                                 /* the pitch strip, cents */
 static uint8_t vel[NV], press = 0;                      /* velocity 1..127; the channel's pressure */
 static int32_t note_ov[NV];                             /* NOTE modes: the voice's note, Q16; else -1 */
 static uint8_t note_of[NV], note_key[NV], note_down[NV], pedal;
@@ -98,7 +106,7 @@ static uint32_t sil_t;                                  /* SILENZIO: the delays 
 static void engine_gates(void)
 {
     uint32_t v;
-    uint32_t on = hold_mask | key_mask | auto_mask | midi_mask;
+    uint32_t on = hold_mask | key_mask | auto_mask | midi_mask | ctl_mask;
     for (v = 0; v < NV; v++) {
         int32_t g = 0;
         if (par[P_MODE]) { if (note_down[v]) g = 12000 + vel[v] * 163; }
@@ -114,10 +122,11 @@ static void engine_update(void)
         int32_t c = par[P_TUNE + v] + caso[v], n;
         if (par[P_MODE] && note_ov[v] >= 0) n = note_ov[v];
         else n = cent_q16(c) + (OCT_SEMI << 16);
+        if (bend_ct) n += cent_q16(bend_ct);
         if (n < 0) n = 0;
         if (n > (130 << 16)) n = 130 << 16;
         eng.note[v] = n;
-        eng.lvl[v] = par[P_LVL + v] * par[P_LVL + v] * 32767 / 10000;
+        eng.lvl[v] = (v_mute >> v & 1u) || (v_solo && !(v_solo >> v & 1u)) ? 0 : par[P_LVL + v] * par[P_LVL + v] * 32767 / 10000;
         eng.mod[v] = par[P_MOD + v] * 32767 / 100;
     }
     for (p = 0; p < NPR; p++) {
@@ -307,14 +316,16 @@ static void presets_load(void)
         if (r->used == EMPTY_MARK) { memset(r, 0, sizeof *r); continue; }
         prec_clamp(r);
     }
-    if (user_locked || user_read(SET_OFF, h, sizeof h) || h[0] != SET_MAGIC || h[1] != sizeof store || user_read(SET_OFF + 12u, &store, sizeof store) ||
-        crc_of((const uint8_t *)&store, sizeof store) != h[2] || store.ver != SET_VER) {
+    memset(&store, 0, sizeof store);
+    if (user_locked || user_read(SET_OFF, h, sizeof h) || h[0] != SET_MAGIC || (h[1] != sizeof store && h[1] != SET_OLD) || user_read(SET_OFF + 12u, &store, h[1]) ||
+        crc_of((const uint8_t *)&store, h[1]) != h[2] || store.ver != SET_VER) {
         memset(&store, 0, sizeof store);
         store.ver = SET_VER; store.oct = 3; store.big = 1; store.voices = 8;
     }
     if (store.oct > 6u) store.oct = 3;
     if (store.rx > 16u) store.rx = 0;
     if (store.light > 2u) store.light = 0;
+    store.bt_mode &= 3u; store.usb_mode &= 3u; store.bt_dev_name[21] = 0;
     cur_preset = store.cur % NPRESET;
     if (!pr[cur_preset].used) cur_preset = 0;
 }

@@ -5,7 +5,7 @@ Eight free voices in four pairs: a drone synthesizer for the **M-VAVE FM-1**, by
 
 ![TUNE](docs/shots/tune.png) ![SORGENTE](docs/shots/sorgente.png) ![MANI](docs/shots/mani.png)
 
-**Version 0.1.0, the first one.** Tested on a real FM-1 on 24 December 2026 and in the chip emulator (fm1-emu).
+**Version 0.2.0**: Bluetooth, USB controllers, profiles for the SMC-Mixer and the SMK-25. 0.1.0 was tested on a real FM-1; 0.2.0 only in the emulator so far.
 
 ## What it is
 
@@ -23,7 +23,7 @@ The idea comes from coupled-voice organic synths such as SOMA Laboratory's Lyra-
 
 ## Try it, install it
 
-Files are in [`dist/0.1.0`](dist/0.1.0): `octo-editor-0.1.0.html` (simulator, presets, installer, guide) and `octo-0.1.0.fwsc` (the FM-1 package, identity FM-1_921).
+Files are in [`dist/0.2.0`](dist/0.2.0): `octo-editor-0.2.0.html` (simulator, presets, installer, guide) and `octo-0.2.0.fwsc` (the FM-1 package, identity FM-1_922).
 
 - **Without an FM-1**: download the editor, open it in Chrome or Edge, press *Accendi OCTO*. It runs the firmware's own code.
 - **On the FM-1**: connect it over USB, open the editor in Chrome or Edge, press *Installa OCTO* and stay on the page until it ends. OCTO replaces the current firmware; reinstall the other one to go back. If the install stops and the screen stays black, reconnect the cable without switching off and try again; failing that, switch on holding OCT− and reinstall.
@@ -61,7 +61,7 @@ Files are in [`dist/0.1.0`](dist/0.1.0): `octo-editor-0.1.0.html` (simulator, pr
 | LFO | the two LFOs |
 | FX | DELAY / MOD DELAY / DISTORSIONE |
 | ARP | MANI (automatic hands) |
-| GLO | AUDIO / MIDI / SISTEMA |
+| GLO | AUDIO / MIDI / USB / BLUETOOTH / SISTEMA |
 | PLAY, REC | automatic hands on/off; HOLD all or none (in NOTE modes: keep the notes) |
 | OCT− OCT+ | the whole instrument an octave down or up |
 | SELECT, ALGORITHM, PRESETS | pages, fifteen tunings built on voice 1, presets |
@@ -99,6 +99,34 @@ SISTEMA also shows CPU load, governor, battery, flash chip and free presets.
 
 They live in the last 16 KB of GRANA's user sample space. GRANA's and VIRGO's presets are not touched. If GRANA's sample bank is over 260 KB OCTO does not save, and says so; sending GRANA a bank that long afterwards erases OCTO's presets.
 
+## SMC-Mixer and SMK-25 (0.2)
+
+One controller over Bluetooth and one over USB, together if you like. The profile follows the name (PROFILO: AUTO), or pick MIDI, SMC or SMK-25.
+
+- **Bluetooth**: GLO up to BLUETOOTH. OCT+ turns it on and scans for 10 seconds; knob 2 picks the controller, OCT+ connects. OCTO remembers it. On this page OCT+ does not change the octave.
+- **USB**: GLO up to USB, knob 1 to CONTROLLER. The FM-1 supplies no 5 V: use a powered USB hub. One controller at a time. While the port is on CONTROLLER the computer cannot see the FM-1: set it back to COMPUTER to install. The rescue (OCT− at power-on) always uses COMPUTER.
+
+| SMC-Mixer | OCTO |
+| --- | --- |
+| Faders 1–8 | LEVEL 1–8, soft takeover |
+| Knobs 1–8 | the page's eight parameters |
+| MUTE, SOLO | of the voice, not saved |
+| Channel REC | the voice's HOLD |
+| Squares 1–8 | pages TUNE, MOD, TEMPO, INCROCIO, LFO, DELAY, DISTORSIONE, MANI |
+| PLAY / pause / REC | hands / silence / every HOLD |
+| Arrows | pages, presets; cursors: octave, tunings |
+
+| SMK-25 | OCTO |
+| --- | --- |
+| Pads, bank A | voices 1–8, velocity sensitive |
+| Pads, bank B | HOLD 1–8 |
+| Keys (ORGANICO) | whites C–C: voices 1–8; whites above: HOLD 1–7; blacks: the pairs |
+| Keys (NOTE 4, NOTE 8) | notes |
+| Knobs 1–8 | the page's eight parameters |
+| Pitch / mod strip | ±2 semitones on everything / pressure |
+| PLAY / STOP / REC | hands / stop, then silence / every HOLD |
+| << >>, pedal | presets, HOLD |
+
 ## MIDI
 
 USB and TRS, on all channels or one. In ORGANICO: notes 36–43 play voices 1–8, 44–51 flip their HOLDs, white keys 60–72 play voices 1–8. CC 1 and aftertouch: pressure. CC 64: HOLD. CC 120 and 123: silence. Program Change 1–48: presets.
@@ -114,11 +142,11 @@ USB and TRS, on all channels or one. In ORGANICO: notes 36–43 play voices 1–
 | 56–59 | TEMPO | | |
 | 60–63 | LFO A, LFO B, UNIONE, VIBRATO | | |
 
-## Limits of 0.1.0
+## Limits
 
 - In the emulator the engine takes 2.8 ms per audio block out of 5.8, with eight voices and nearly everything at maximum. A real FM-1 now and then shows a CPU spike, with no serious effect: to be looked into for the next version.
 - Preset transfer over USB is still to be confirmed on a real FM-1.
-- No Bluetooth, no MIDI clock sync. The display is in Italian only.
+- No MIDI clock sync. One controller a port. The display is in Italian only.
 
 ## Building
 

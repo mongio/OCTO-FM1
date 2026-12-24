@@ -5,7 +5,7 @@ Otto voci libere in quattro coppie: un drone synth per **M-VAVE FM-1**, di Mario
 
 ![TUNE](docs/shots/tune.png) ![SORGENTE](docs/shots/sorgente.png) ![MANI](docs/shots/mani.png)
 
-**Versione 0.1.0, la prima.** Provata su un FM-1 vero il 24/12/2026 e nell'emulatore del chip (fm1-emu).
+**Versione 0.2.0**: Bluetooth, controller USB, profili per SMC-Mixer e SMK-25. La 0.1.0 è provata su un FM-1 vero; la 0.2.0 per ora solo nell'emulatore.
 
 ## Che cos'è
 
@@ -23,12 +23,12 @@ L'idea viene dai synth organici a voci accoppiate come il Lyra-8 di SOMA Laborat
 
 ## Provarlo e installarlo
 
-I file sono in [`dist/0.1.0`](dist/0.1.0):
+I file sono in [`dist/0.2.0`](dist/0.2.0):
 
 | File | A che serve |
 | --- | --- |
-| `octo-editor-0.1.0.html` | simulatore, preset, installazione e guida in una pagina sola |
-| `octo-0.1.0.fwsc` | il pacchetto per l'FM-1 (identità FM-1_921) |
+| `octo-editor-0.2.0.html` | simulatore, preset, installazione e guida in una pagina sola |
+| `octo-0.2.0.fwsc` | il pacchetto per l'FM-1 (identità FM-1_922) |
 
 **Senza FM-1**: scarica l'editor, aprilo in Chrome o Edge e premi *Accendi OCTO*. È lo stesso codice del firmware.
 
@@ -72,7 +72,7 @@ Il modo si sceglie con **TASTI** nella pagina AUDIO:
 | LFO | i due LFO |
 | FX | DELAY / MOD DELAY / DISTORSIONE |
 | ARP | MANI |
-| GLO | AUDIO / MIDI / SISTEMA |
+| GLO | AUDIO / MIDI / USB / BLUETOOTH / SISTEMA |
 | PLAY | mani automatiche sì / no |
 | REC | HOLD su tutte le voci, o su nessuna; nei modi NOTE tiene le note |
 | OCT− OCT+ | tutto lo strumento un'ottava sotto o sopra |
@@ -127,6 +127,34 @@ Dall'editor si possono prendere i preset dall'FM-1, rimandarli, salvarli su file
 
 I preset stanno negli ultimi 16 KB dello spazio campioni di GRANA: i preset di GRANA e VIRGO non vengono toccati. Se la banca campioni di GRANA supera 260 KB, OCTO non salva e lo dice. Al contrario, mandare a GRANA una banca così lunga cancella i preset di OCTO.
 
+## SMC-Mixer e SMK-25 (0.2)
+
+Un controller via Bluetooth e uno via USB, anche insieme. Il profilo si sceglie da solo dal nome (PROFILO: AUTO), oppure a mano: MIDI, SMC, SMK-25.
+
+- **Bluetooth**: GLO fino a BLUETOOTH. OCT+ lo accende e cerca per 10 secondi; il knob 2 sceglie il controller, OCT+ lo collega. OCTO se lo ricorda. In questa pagina OCT+ non cambia ottava.
+- **USB**: GLO fino a USB, knob 1 su CONTROLLER. L'FM-1 non dà i 5 V: serve un hub USB alimentato. Un controller alla volta. Mentre la porta è su CONTROLLER il computer non vede l'FM-1: per installare, rimettila su COMPUTER. Il soccorso (OCT− all'accensione) è sempre su COMPUTER.
+
+| SMC-Mixer | OCTO |
+| --- | --- |
+| Fader 1–8 | LEVEL 1–8, con aggancio |
+| Manopole 1–8 | gli otto parametri della pagina |
+| MUTE, SOLO | della voce, non salvati |
+| REC del canale | HOLD della voce |
+| Quadratini 1–8 | pagine TUNE, MOD, TEMPO, INCROCIO, LFO, DELAY, DISTORSIONE, MANI |
+| PLAY / pausa / REC | mani / silenzio / tutti gli HOLD |
+| Frecce | pagine, preset; cursori: ottava, accordature |
+
+| SMK-25 | OCTO |
+| --- | --- |
+| Pad, banco A | voci 1–8, con la dinamica |
+| Pad, banco B | HOLD 1–8 |
+| Tasti (ORGANICO) | bianchi Do–Do: voci 1–8; bianchi dopo: HOLD 1–7; neri: coppie |
+| Tasti (NOTE 4, NOTE 8) | note |
+| Manopole 1–8 | gli otto parametri della pagina |
+| Strisce pitch / mod | ±2 semitoni su tutto / pressione |
+| PLAY / STOP / REC | mani / ferma, poi silenzio / tutti gli HOLD |
+| << >> , pedale | preset, HOLD |
+
 ## MIDI
 
 Da USB e dalla presa TRS, su tutti i canali o su uno solo.
@@ -153,34 +181,36 @@ Da USB e dalla presa TRS, su tutti i canali o su uno solo.
 | 56–59 | TEMPO | | |
 | 60–63 | LFO A, LFO B, UNIONE, VIBRATO | | |
 
-## Limiti della 0.1.0
+## Limiti
 
 - Nell'emulatore il motore usa 2,8 ms per blocco audio su 5,8, con otto voci e quasi tutto al massimo. Sull'FM-1 vero ogni tanto si vede un picco di CPU, senza conseguenze gravi: da guardare per la prossima versione. Il carico si legge in SISTEMA.
 - Lo scambio dei preset via USB è ancora da confermare sull'FM-1 vero.
-- Niente Bluetooth e niente sincronia al clock MIDI.
+- Niente sincronia al clock MIDI. Un solo controller per porta.
 - Lo schermo è solo in italiano.
 
 ## Compilare
 
 Servono la toolchain JieLi (`tools/get_toolchain.sh`) e lo SDK AC79.
 
-    ./build.sh --release 0.1.0            # build/octo-0.1.0.fwsc
-    APP_VER=0.1.0 sh web/build_wasm.sh    # il simulatore
-    python3 web/make_page.py 0.1.0        # web/octo-editor.html
+    ./build.sh --release 0.2.0            # build/octo-0.2.0.fwsc
+    APP_VER=0.2.0 sh web/build_wasm.sh    # il simulatore
+    python3 web/make_page.py 0.2.0        # web/octo-editor.html
 
 Prove sul computer:
 
     mkdir -p build/host
-    cc -O2 -DDINGHY_HOST -DAPP_VER='"0.1.0"' -Ifirmware/src -Ifirmware/gen -o build/host/octo firmware/src/octo.c
+    cc -O2 -DDINGHY_HOST -DAPP_VER='"0.2.0"' -Ifirmware/src -Ifirmware/gen -o build/host/octo firmware/src/octo.c
     python3 tests/presets.py              # livelli, continua, code; tutte le combinazioni al massimo
     python3 tests/shots.py                # le schermate
     node tests/sysex.mjs                  # i preset via SysEx
+    node tests/ctl.mjs                    # i profili SMC-Mixer e SMK-25
+    cc -fsanitize=address,undefined -Ifirmware/src/usbhost -o build/host/usb_host tests/usb_host.c && build/host/usb_host   # l'host USB
     python3 tests/web.py file://$PWD/web/octo-editor.html
 
 Il motore è in [`octo_dsp.c`](firmware/src/octo_dsp.c), tutto in numeri interi a 44,1 kHz.
 
 ## Licenza e crediti
 
-GPL-3.0, vedi [LICENSE](LICENSE) e [LICENSING.md](LICENSING.md). OCTO usa la piattaforma di [Felucca](https://github.com/hugelton/Felucca) (Leo Kuroshita, Hügelton Instruments) con le modifiche di SLOOP (isod89), [Dinghy](https://github.com/zvenson/dinghy) (zvenson) e nasce da [VIRGO](https://github.com/mongio/virgo-fm1) e [GRANA](https://github.com/mongio/grana-fm1). Provato con [fm1-emu](https://github.com/joakimeriksson/fm1-emu) (Joakim Eriksson). Scritto con l'aiuto di Claude.
+GPL-3.0, vedi [LICENSE](LICENSE) e [LICENSING.md](LICENSING.md). OCTO usa la piattaforma di [Felucca](https://github.com/hugelton/Felucca) (Leo Kuroshita, Hügelton Instruments) con le modifiche di SLOOP (isod89), [Dinghy](https://github.com/zvenson/dinghy) (zvenson) e nasce da [VIRGO](https://github.com/mongio/virgo-fm1) e [GRANA](https://github.com/mongio/grana-fm1). Bluetooth: [Optimist](https://github.com/w0ts/optimist) (w0ts), con idee da fm1-dock (Joakim Eriksson) e Hortator (DeadActive). Host USB (MPL-2.0): Adrien Tibi, Kerem Kilic, vedi `firmware/src/usbhost/NOTICE`. Provato con [fm1-emu](https://github.com/joakimeriksson/fm1-emu) (Joakim Eriksson). Scritto con l'aiuto di Claude.
 
 Non è legato né approvato da SOMA Laboratory o M-VAVE.

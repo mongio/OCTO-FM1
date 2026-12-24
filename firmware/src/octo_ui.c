@@ -13,10 +13,10 @@
 #define C_WARN 0xFF5A4A
 static const uint32_t PCOL[4] = {0xFF7D5C, 0xFFC94D, 0x3FE0C0, 0xA98CFF};   /* the pairs: coral, yolk, water, ink */
 
-enum { PG_T1, PG_T2, PG_L1, PG_L2, PG_M1, PG_M2, PG_TIME, PG_SHAPE, PG_TOUCH, PG_SRC, PG_LFO, PG_DEL, PG_DMOD, PG_DIST, PG_AUTO, PG_AUD, PG_MIDI, PG_SYS, NPAGE };
+enum { PG_T1, PG_T2, PG_L1, PG_L2, PG_M1, PG_M2, PG_TIME, PG_SHAPE, PG_TOUCH, PG_SRC, PG_LFO, PG_DEL, PG_DMOD, PG_DIST, PG_AUTO, PG_AUD, PG_MIDI, PG_USB, PG_BT, PG_SYS, NPAGE };
 static const char *const PAGE[NPAGE] = {"TUNE 1-4", "TUNE 5-8", "LEVEL 1-4", "LEVEL 5-8", "MOD 1-4", "MOD 5-8", "TEMPO", "FORMA", "INCROCIO", "SORGENTE",
-    "LFO", "DELAY", "MOD DELAY", "DISTORSIONE", "MANI", "AUDIO", "MIDI", "SISTEMA"};
-static const int8_t PBASE[NPAGE] = {0, 4, 8, 12, 16, 20, P_TIME, P_SHARP, P_TOUCH, P_SRC, P_LFA, P_D1, P_DM1, P_DRV, P_ADENS, P_VOL, -1, -1};
+    "LFO", "DELAY", "MOD DELAY", "DISTORSIONE", "MANI", "AUDIO", "MIDI", "USB", "BLUETOOTH", "SISTEMA"};
+static const int8_t PBASE[NPAGE] = {0, 4, 8, 12, 16, 20, P_TIME, P_SHARP, P_TOUCH, P_SRC, P_LFA, P_D1, P_DM1, P_DRV, P_ADENS, P_VOL, -1, -1, -1, -1};
 static uint32_t page, dirty_hdr, dirty_row, t_touch[4], last_knob, audio_max, gov_max, lim_seen;
 static uint32_t save_mode, save_dest, t_savemode, t_savehold, name_cur;
 static int32_t pend_preset = -1;
@@ -24,6 +24,13 @@ static uint32_t t_pend, t_lmsg;
 static char save_name[13], lmsg[40];
 static uint8_t gate_hist[240];
 static uint32_t gate_w;
+
+/* 0.2: the controllers' ports (octo_ports.c) */
+static void port_text(uint32_t k, char *s, int full);
+static uint32_t port_mark_of(uint32_t p);
+static void draw_usb(void);
+static void draw_bt(void);
+#define IS_PORT (page == PG_USB || page == PG_BT)
 
 static void say(const char *a, const char *b)
 {
@@ -104,21 +111,28 @@ static void draw_header(void)
     for (v = 0; v < NV; v++) {                          /* the eight voices */
         int32_t x = 171 + (int32_t)v * 5;
         vg_rect(x, 5, 3, 11, 0x1D2C34, 256);
-        { int32_t h = vis_env[v] * 11 / 32767; if (h) vg_rect(x, 16 - h, 3, h, PCOL[v >> 1], 256); }
+        { int32_t h = vis_env[v] * 11 / 32767; if (h) vg_rect(x, 16 - h, 3, h, (v_mute >> v & 1u) || (v_solo && !(v_solo >> v & 1u)) ? 0x4A5A62 : PCOL[v >> 1], 256); }
         if (hold_mask >> v & 1u) vg_rect(x, 17, 3, 2, C_TXT, 256);
     }
     if (gov_max || lim_seen) vg_rect(171, 2, 38, 1, gov_max ? 0xFFB35C : C_WARN, 256);
-    draw_batt(214, 6);
+    draw_batt(214, 4);
+    for (v = 0; v < 2u; v++) {                          /* under the battery: Bluetooth, USB: dim waiting, bright with a controller */
+        uint32_t m = port_mark_of(v);
+        if (m) vg_rect(214 + (int32_t)v * 11, 16, 9, 3, m == 2u ? (v ? 0x5CE08A : 0x5AB4FF) : 0x3A4C56, 256);
+    }
     cv_blit(0, 0);
 }
 
 /* ---- the knobs */
 static const char *const LIGHTN[3] = {"PIENA", "MEZZA", "SPENTA"};
-static const char *set_name(uint32_t k) { static const char *const N[2][4] = {{"CANALE", "LUCE TASTI", "INGRANDISCI", "HOLD PRESET"}, {"VOCI", "-", "-", "-"}}; return N[page == PG_SYS][k]; }
-static const char *set_shrt(uint32_t k) { static const char *const N[2][4] = {{"CANALE", "LUCE", "GRANDE", "HOLD PR."}, {"VOCI", "-", "-", "-"}}; return N[page == PG_SYS][k]; }
-static void set_text(uint32_t k, char *s)
+static const char *const PORTN[2][4] = {{"PORTA USB", "PROFILO", "ALL'AVVIO", "-"}, {"BLUETOOTH", "CONTROLLER", "PROFILO", "ALL'AVVIO"}};
+static const char *const PORTS_[2][4] = {{"PORTA", "PROFILO", "AVVIO", "-"}, {"ACCESO", "CHI", "PROFILO", "AVVIO"}};
+static const char *set_name(uint32_t k) { if (IS_PORT) return PORTN[page == PG_BT][k]; static const char *const N[2][4] = {{"CANALE", "LUCE TASTI", "INGRANDISCI", "HOLD PRESET"}, {"VOCI", "-", "-", "-"}}; return N[page == PG_SYS][k]; }
+static const char *set_shrt(uint32_t k) { if (IS_PORT) return PORTS_[page == PG_BT][k]; static const char *const N[2][4] = {{"CANALE", "LUCE", "GRANDE", "HOLD PR."}, {"VOCI", "-", "-", "-"}}; return N[page == PG_SYS][k]; }
+static void set_text(uint32_t k, char *s, int full)
 {
     *s = 0;
+    if (IS_PORT) { port_text(k, s, full); return; }
     if (page == PG_SYS) { if (!k) cat_u(s, store.voices); return; }
     if (k == 0u) { if (store.rx) cat_u(s, store.rx); else cat(s, "TUTTI"); }
     else if (k == 1u) cat(s, LIGHTN[store.light]);
@@ -180,7 +194,7 @@ static void draw_row(void)
                 int32_t w = (par[p] - PD[p].lo) * 200 / (PD[p].hi - PD[p].lo);
                 vg_rect(20, 76, 200, 4, 0x1A2A32, 256); vg_rect(20, 76, w, 4, col, 256); vg_disc((20 + w) * 16, 78 * 16, 88, C_TXT, 256);
             }
-        } else { nm = set_name((uint32_t)pop); set_text((uint32_t)pop, s); }
+        } else { nm = set_name((uint32_t)pop); set_text((uint32_t)pop, s, 1); }
         vg_rect(30 + pop * 60 - 12, 1, 24, 3, col, 256);
         vg_text_al(120, 22, &F_SM, nm, col, 256, 1);
         f = vg_text_w(&F_XL, s) <= 226 ? &F_XL : &F_MD;
@@ -203,7 +217,7 @@ static void draw_row(void)
             if (set_shrt((uint32_t)k)[0] == '-') continue;
             vg_text_al(cx, 15, &F_XS, set_shrt((uint32_t)k), C_DM, 256, 1);
             vg_ring(cx * 16, 44 * 16, 15 * 16, 40, 0x24404C, 256);
-            set_text((uint32_t)k, s);
+            set_text((uint32_t)k, s, 0);
         }
         vg_text_al(cx, 80, vg_text_w(&F_SM, s) <= 56 ? &F_SM : &F_XS, s, C_TXT, 256, 1);
     }
@@ -471,6 +485,8 @@ static void draw_picture(void)
     case PG_AUTO: draw_auto(); break;
     case PG_AUD: draw_audio(); break;
     case PG_MIDI: draw_midi(); break;
+    case PG_USB: draw_usb(); break;
+    case PG_BT: draw_bt(); break;
     case PG_SYS: draw_sys(); break;
     default: draw_animal(); break;
     }

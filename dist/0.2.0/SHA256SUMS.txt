@@ -1,0 +1,2 @@
+07342a2977462e5ab8db6c5aec958b5d1b36f420e9aae604676f1b8764023b6a  octo-0.2.0.fwsc
+f95aba1e3057eececdf0c5fbd367852578b20528006e7aafeac7ffec58da3dcf  octo-editor-0.2.0.html

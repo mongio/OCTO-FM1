@@ -152,7 +152,7 @@ def build_loader():
 # ---- app
 
 def build_app():
-    flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ifirmware/gen", f'-DFELUCCA_ID="{PRODUCT}"', f'-DAPP_VER="{VERSION or "0.0"}"'] + os.environ.get("OCTO_CFLAGS", "").split()
+    flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ifirmware/src/usbhost", "-Ifirmware/gen", f'-DFELUCCA_ID="{PRODUCT}"', f'-DAPP_VER="{VERSION or "0.0"}"'] + os.environ.get("OCTO_CFLAGS", "").split()
     if BT:
         flags.append("-DGRANA_BT=1")
     cmds = [("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
