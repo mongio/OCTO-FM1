@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCTO __VERSION__ – otto voci libere per l’FM-1</title>
+<style>
+  :root { --bg:#071319; --panel:#0c1d25; --line:#1b3540; --txt:#f2f6f4; --dim:#8fa6af; --p1:#ff7d5c; --p2:#ffc94d; --p3:#3fe0c0; --p4:#a98cff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--txt); font: 16px/1.55 "Inter", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 26px 18px 70px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 40px; font-weight: 700; letter-spacing: .02em; line-height: 1; }
+  h2 { margin: 0 0 8px; font-size: 21px; font-weight: 650; }
+  h3 { margin: 18px 0 4px; font-size: 15px; font-weight: 650; }
+  header p { margin: 0; color: var(--dim); }
+  p { margin: 0 0 10px; max-width: 72ch; }
+  section { margin-top: 44px; }
+  button { background: var(--p3); color: #04211b; border: 0; border-radius: 9px; padding: 10px 16px; font: 600 15px inherit; font-family: inherit; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--txt); border: 1px solid #2c4c58; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, .dial:focus-visible, .k:focus-visible { outline: 2px solid var(--p2); outline-offset: 2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px; }
+  .note { color: var(--p2); min-height: 1.5em; margin-top: 8px; }
+  .fine { color: var(--dim); font-size: 14px; }
+  .warn { color: var(--p2); font-weight: 600; display: none; }
+  .progress { display: none; height: 8px; border-radius: 4px; background: #14303a; overflow: hidden; margin-top: 10px; }
+  .progress .fill { height: 100%; width: 0; background: var(--p3); }
+  /* the FM-1, laid out as the real one */
+  .unit { background: #565b61; border-radius: 20px; padding: 18px; box-shadow: 0 18px 50px #0008; user-select: none; }
+  .top { display: grid; grid-template-columns: 190px minmax(240px, 420px) minmax(250px, 1fr); gap: 20px; align-items: start; justify-content: center; }
+  .left { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 8px; }
+  .left .oct { grid-column: 1 / 3; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .scr { position: relative; background: #0b0b0c; border-radius: 12px; padding: 12px; }
+  .scr canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 3px; }
+  .power { position: absolute; inset: 12px; border-radius: 3px; background: #071319ee; color: var(--txt); font-size: 19px; }
+  .power small { display: block; font-weight: 400; color: var(--dim); margin-top: 6px; font-size: 14px; }
+  .kn { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+  .kn b { font-size: 11px; font-weight: 600; color: #e6e9ea; }
+  .kn span { font-size: 11px; color: #c9ced1; min-height: 1.4em; text-align: center; white-space: nowrap; }
+  .dial { width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(circle at 42% 34%, #595f67, #23272c 72%); box-shadow: 0 4px 8px #0007, inset 0 0 0 3px #1c1f23; position: relative; cursor: ns-resize; touch-action: none; }
+  .dial::after { content: ""; position: absolute; left: calc(50% - 1.5px); top: 8px; width: 3px; height: 15px; background: #f2f6f4; border-radius: 2px; transform-origin: 50% 23px; transform: rotate(var(--a, 0deg)); }
+  .k4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .btns { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; background: #2b2e33; border-radius: 12px; padding: 9px; margin-top: 18px; }
+  .pb { background: #6a5f4f; color: #efe6d6; border-radius: 7px; padding: 13px 0; font: 600 12px inherit; font-family: inherit; min-width: 0; touch-action: none; }
+  .pb.on { background: #f0a544; color: #2a1a05; } .pb.play { background: #40474c; } .pb.green { background: #4cd67a; color: #06230f; } .pb.down { filter: brightness(1.25); }
+  .hint { color: #e6e9ea; font-size: 13px; margin: 12px 2px 0; min-height: 4.6em; }
+  .kbd { position: relative; height: 170px; margin-top: 18px; background: #2b2e33; border-radius: 16px; overflow: hidden; }
+  .k { position: absolute; border-radius: 22px; background: #77594b; color: #f3e4d6; font: 600 12px inherit; font-family: inherit; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 12px; touch-action: none; cursor: pointer; }
+  .k.b { background: #5b463d; } .k.lit { background: var(--c, #f0a544); color: #10181a; }
+  .k i { font-style: normal; text-align: center; line-height: 1.15; } .k small { display: block; font-weight: 400; opacity: .75; }
+  @media (max-width: 860px) { .top { grid-template-columns: 1fr; } .left { grid-template-columns: repeat(4, 1fr); } .left .oct { grid-column: 1 / 5; } .hint { min-height: 0; } }
+  @media (max-width: 560px) { .unit { padding: 12px; } .k { border-radius: 9px; font-size: 10px; padding-bottom: 6px; } .k small { display: none; } .dial { width: 54px; height: 54px; } .dial::after { transform-origin: 50% 19px; } .pb { font-size: 11px; } }
+  .plist { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
+  .plist button { width: 100%; text-align: left; background: transparent; color: var(--txt); font-weight: 500; padding: 7px 10px; border-radius: 7px; font-size: 14px; }
+  .plist button:hover { background: #12303b; } .plist button.cur { background: #1a4452; } .plist button em { font-style: normal; color: var(--dim); display: inline-block; width: 2em; } .plist button.empty { color: #55707b; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 26px 20px; margin-top: 16px; }
+  .shots figure { margin: 0; } .shots img { width: 100%; display: block; border-radius: 8px; } .shots figcaption { font-size: 14px; color: var(--dim); margin-top: 8px; } .shots b { color: var(--txt); display: block; }
+  dl { display: grid; grid-template-columns: minmax(110px, 190px) 1fr; gap: 6px 18px; margin: 10px 0 0; max-width: 90ch; } dt { font-weight: 600; } dd { margin: 0; color: #c5d3d8; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>OCTO</h1><p>Otto voci libere in quattro coppie, per M-VAVE FM-1. Versione __VERSION__, di Mario Texture.</p></header>
+
+  <div class="unit">
+    <div class="top">
+      <div class="left">
+        <div class="kn" id="kMaster"></div><div class="kn" id="kSelect"></div><div class="kn" id="kPresets"></div><div class="kn" id="kAlgo"></div>
+        <div class="oct"><button class="pb" type="button" id="b0">OCT−</button><button class="pb" type="button" id="b1">OCT+</button></div>
+      </div>
+      <div class="scr"><canvas id="lcd" width="240" height="240"></canvas><button class="power" id="power" type="button">Accendi OCTO<small>il browser vuole un clic prima di suonare</small></button></div>
+      <div><div class="k4" id="k4"></div><div class="btns" id="btns"></div><p class="hint" id="hint"></p></div>
+    </div>
+    <div class="kbd" id="kbd"></div>
+  </div>
+  <p class="note" id="simNote" role="status"></p>
+  <p class="fine">È lo stesso codice che gira sull’FM-1. Manopole: trascina in su e in giù, oppure rotellina. Dal computer: <b>A S D F G H J K</b> toccano le voci 1–8, <b>Q W E R T Y U I</b> accendono e spengono i loro HOLD, <b>Invio</b> è PLAY, <b>Z</b> e <b>X</b> l’ottava. Una tastiera MIDI collegata suona anche qui.</p>
+
+  <section>
+    <h2>Preset</h2>
+    <p>Un clic richiama il preset nel simulatore. Quelli che salvi qui con SAVE restano in questo browser; da qui li porti sull’FM-1 e viceversa.</p>
+    <div class="actions">
+      <button id="pSend" type="button">Manda i 48 preset all’FM-1</button>
+      <button id="pGet" class="ghost" type="button">Prendi i preset dall’FM-1</button>
+      <button id="pSave" class="ghost" type="button">Salva su file</button>
+      <button id="pOpen" class="ghost" type="button">Apri un file</button><input type="file" id="pFile" accept=".octp" hidden>
+    </div>
+    <p class="note" id="pNote" role="status"></p>
+    <ul class="plist" id="plist"></ul>
+  </section>
+
+  <section>
+    <h2>Installa sull’FM-1</h2>
+    <p>Collega l’FM-1 via USB e usa Chrome o Edge. OCTO prende il posto del firmware che c’è ora; per tornare indietro basta reinstallare l’altro. I preset di GRANA e di VIRGO restano dove sono.</p>
+    <div class="actions"><button id="install" type="button">Installa OCTO</button><button id="download" class="ghost" type="button">Scarica il pacchetto .fwsc</button></div>
+    <p class="warn" id="installWarn">Aggiornamento in corso: resta su questa scheda e non scollegare il cavo.</p>
+    <div class="progress" id="progress"><div class="fill" id="progressFill"></div></div>
+    <p class="note" id="installNote" role="status"></p>
+    <div class="actions" id="resumeBox" style="display:none"><button id="resumeStop" class="ghost" type="button">Smetti di aspettare</button></div>
+    <p class="fine">Se l’installazione si interrompe e lo schermo resta nero: ricollega il cavo senza spegnere e premi di nuovo Installa. Se non basta, tieni premuto OCT− mentre lo accendi (soccorso USB) e reinstalla.</p>
+  </section>
+
+  <section>
+    <h2>Come si suona</h2>
+    <dl>
+      <dt>Tasti bianchi, prima metà</dt><dd>Da Fa3 a Fa4: gli otto sensori. Il suono sale e scende piano, secondo TEMPO.</dd>
+      <dt>Tasti bianchi, seconda metà</dt><dd>Da Sol4 a Sol5: HOLD delle voci 1–8. Un tocco la tiene, un altro la lascia.</dd>
+      <dt>Tasti neri</dt><dd>Quello fra due voci le tocca insieme (nella seconda metà: il loro HOLD). Sol#3 le tocca tutte, Do#5 le tiene tutte, Fa#4 le lascia tutte.</dd>
+      <dt>REC</dt><dd>Se c’è un HOLD acceso li lascia tutti; altrimenti li accende tutti. Nei modi NOTE tiene le note.</dd>
+      <dt>PLAY</dt><dd>Mani che toccano le voci da sole, secondo la pagina MANI (ARP).</dd>
+      <dt>HOME tenuto</dt><dd>Silenzio: lascia tutto e svuota i delay.</dd>
+      <dt>ALGORITHM</dt><dd>Quindici accordature, costruite sulla voce 1. Poi ogni TUNE resta libero, un centesimo alla volta se giri piano.</dd>
+      <dt>TASTI (in AUDIO)</dt><dd>ORGANICO: i sensori. NOTE 4: ogni nota suona una coppia, che mantiene il suo intervallo. NOTE 8: ogni nota suona una voce.</dd>
+      <dt>MIDI</dt><dd>USB e presa TRS. In ORGANICO: note 36–43 le voci, 44–51 gli HOLD, tasti bianchi da 60 a 72 le voci. CC 20–83 i parametri nell’ordine delle pagine (DELAY 1 è il CC 84), CC 64 HOLD, CC 1 e aftertouch la pressione, Program Change i preset.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Le pagine</h2>
+    <div class="shots" id="shots"></div>
+  </section>
+
+  <section>
+    <h2>Crediti</h2>
+    <p class="fine">OCTO è software libero (GPL-3.0). Nasce dall’idea dei synth organici a voci accoppiate, come quelli di SOMA Laboratory, a cui non è legato; codice e grafica sono originali. Usa la piattaforma di Felucca (Leo Kuroshita, Hügelton Instruments), Dinghy (zvenson) e VIRGO (Mario Texture). Caratteri Inter e Terminus (SIL OFL). Scritto con l’aiuto di Claude.</p>
+  </section>
+</main>
+<script id="worklet" type="text/plain">
+class Octo extends AudioWorkletProcessor {
+  constructor() { super(); this.e = null; this.pos = 256; this.frames = 0; this.buf = null; this.last = -1; this.gen = -1; this.saves = -1; this.port.onmessage = (ev) => this.msg(ev.data); }
+  user() { const e = this.e; return new Uint8Array(e.memory.buffer, e.store() + 4 + 2048, 48 * 256); }
+  async msg(d) {
+    if (d.type === 'wasm') {
+      const { instance } = await WebAssembly.instantiate(d.bytes, {});
+      const e = instance.exports;
+      if (d.store && d.store.length === e.store_len()) new Uint8Array(e.memory.buffer, e.store(), e.store_len()).set(d.store);
+      e.init();
+      this.saves = new Uint8Array(e.memory.buffer, e.store(), 4)[3];
+      this.e = e;
+      e.presets_out(); this.port.postMessage({ type: 'presets', p: this.user().slice() });
+      this.port.postMessage({ type: 'ready' });
+      return;
+    }
+    const e = this.e;
+    if (!e) return;
+    if (d.type === 'keys') e.keys(d.mask >>> 0);
+    else if (d.type === 'button') e.button(d.id, d.down ? 1 : 0);
+    else if (d.type === 'enc') e.enc(d.id, d.d);
+    else if (d.type === 'midi') e.midi(d.st, d.d1, d.d2);
+    else if (d.type === 'master') e.master(d.q15);
+    else if (d.type === 'pset') { this.user().set(d.p); e.presets_in(); e.presets_out(); this.port.postMessage({ type: 'presets', p: this.user().slice() }); }
+  }
+  process(_in, outs) {
+    const o = outs[0], L = o[0], R = o[1] || o[0], e = this.e;
+    if (!e) return true;
+    for (let i = 0; i < L.length; i++) {
+      if (this.pos >= 256) { this.frames += 256; e.step(Math.floor(this.frames * 1000 / 44100) >>> 0); this.buf = new Int32Array(e.memory.buffer, e.audio(), 512); this.pos = 0; }
+      L[i] = this.buf[2 * this.pos] / 32768; R[i] = this.buf[2 * this.pos + 1] / 32768; this.pos++;
+    }
+    if (currentTime - this.last > 0.033) {
+      this.last = currentTime;
+      const g = e.fb_gen(), msg = { type: 'frame', leds: new Uint8Array(e.memory.buffer, e.leds(), 64).slice(), state: e.state() >>> 0 };
+      if (g !== this.gen) { this.gen = g; msg.fb = new Uint16Array(e.memory.buffer, e.fb(), 240 * 240).slice(); }
+      const st = new Uint8Array(e.memory.buffer, e.store(), e.store_len());
+      if (st[3] !== this.saves) { this.saves = st[3]; msg.store = st.slice(); this.port.postMessage({ type: 'presets', p: this.user().slice() }); }
+      this.port.postMessage(msg, msg.fb ? [msg.fb.buffer] : []);
+    }
+    return true;
+  }
+}
+registerProcessor('octo', Octo);
+</script>
+<script>
+"use strict";
+__OTA_JS__
+const $ = (id) => document.getElementById(id);
+const b64bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const PKG = { plain: "__PKG_B64__" };
+const PRODUCT = { plain: "__PRODUCT__" };
+const VERSION = "__VERSION__";
+const SHOTS = __SHOTS_JSON__;
+const TITLE0 = document.title;
+const HDR = [0xF0, 0x7D, 0x47, 0x52];
+const SHOT_TXT = {
+  tune: ['TUNE (HOME)', 'Un encoder per voce, 1–4 e 5–8. Ogni braccio è una voce: la punta si accende quando suona, l’anello bianco dice che è in HOLD.'],
+  level: ['LEVEL (SEL)', 'Il livello di ogni voce: il braccio si allunga.'],
+  mod: ['MOD (EDIT)', 'Quanta modulazione riceve ogni voce: il braccio si increspa.'],
+  tempo: ['TEMPO (ENV)', 'Quanto è lenta la mano, per coppia: da 3 ms a quasi mezzo minuto. Il rilascio dura il doppio.'],
+  forma: ['FORMA (ENV ×2)', 'Dal triangolo verso la quadra, per coppia.'],
+  incrocio: ['INCROCIO (SEQ)', 'Che cosa fa la modulazione: FM, RING, oppure LOGICA (le due onde a 8 bit combinate bit per bit).'],
+  sorgente: ['SORGENTE (SEQ ×2)', 'Chi modula la coppia: le sue due voci a vicenda, la coppia vicina, l’LFO, tutto lo strumento.'],
+  lfo: ['LFO', 'Due LFO uniti per somma, prodotto o logica, da 0,02 a 116 Hz. VIBRATO li manda all’intonazione.'],
+  delay: ['DELAY (FX)', 'Due linee fino a 1,4 secondi. RITORNO oltre il 100% si alimenta da solo.'],
+  moddelay: ['MOD DELAY (FX ×2)', 'I tempi si muovono con l’LFO o con il suono stesso. SCAMBIO passa gli echi da una linea all’altra.'],
+  distorsione: ['DISTORSIONE (FX ×3)', 'In fondo a tutto. RETROAZIONE rimanda la somma delle voci nella loro intonazione.'],
+  mani: ['MANI (ARP)', 'Le mani automatiche: quanto spesso, quanto a lungo, quanto stonano. DERIVA è il lento vagare di ogni voce.'],
+  audio: ['AUDIO (GLO)', 'Volume, larghezza stereo e il modo dei TASTI.'],
+  midi: ['MIDI (GLO ×2)', 'Canale, luce dei tasti, knob in grande, HOLD richiamati dai preset (di partenza no).'],
+  sistema: ['SISTEMA (GLO ×3)', 'Carico del processore, batteria, chip di memoria, preset liberi, 4 oppure 8 voci.'],
+};
+for (const [k, b] of Object.entries(SHOTS)) {
+  const f = document.createElement('figure'), t = SHOT_TXT[k];
+  f.innerHTML = `<img alt="Schermo della pagina ${t[0]}" src="data:image/png;base64,${b}"><figcaption><b>${t[0]}</b>${t[1]}</figcaption>`;
+  $('shots').appendChild(f);
+}
+/* ---- install */
+function logicalImage(raw) {                /* the package without its 20 identity bytes: what the FM-1 reads */
+  const out = new Uint8Array(raw.length - 20);
+  for (let i = 0; i < 20; i++) out.set(raw.subarray(i * 0x30, i * 0x30 + 0x2F), i * 0x2F);
+  out.set(raw.subarray(20 * 0x30), 20 * 0x2F);
+  return out;
+}
+const which = () => 'plain';
+const inote = (t) => { $('installNote').textContent = t; };
+$('download').addEventListener('click', () => {
+  const w = which(), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([b64bytes(PKG[w])], { type: 'application/octet-stream' }));
+  a.download = `octo-${VERSION}.fwsc`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+const ERR = {
+  notfound: 'Non trovo l’FM-1. Collegalo via USB, accendilo e chiudi le altre app che lo usano (DAW, editor), poi riprova.',
+  model: 'Il dispositivo collegato non è un FM-1.',
+  stopped: 'L’FM-1 si è fermato durante l’aggiornamento. Riprova: se era già in modalità aggiornamento, la scrittura riprende da sola.',
+  lost: 'Il collegamento si è interrotto. Ricollega il cavo e premi di nuovo Installa: la scrittura riprende da dove era.',
+  noloader: 'Il caricatore di aggiornamento non è comparso. Scollega e ricollega il cavo, poi premi di nuovo Installa.',
+  noreturn: 'L’FM-1 non si è riavviato da solo: spegnilo e riaccendilo.',
+  mismatch: 'Installato, ma l’FM-1 riporta un firmware diverso.',
+  badreq: 'L’FM-1 ha chiesto dati fuori dal pacchetto: l’aggiornamento è stato fermato.',
+};
+let installing = false;
+$('install').addEventListener('click', async () => {
+  if (installing) return;
+  const w = which(), pkg = b64bytes(PKG[w]), product = PRODUCT[w];
+  if (!navigator.requestMIDIAccess) { inote('Questo browser non può parlare con l’FM-1 via USB: usa Chrome o Edge, oppure scarica il pacchetto.'); return; }
+  let others = [];
+  try {
+    const a0 = await navigator.requestMIDIAccess({ sysex: true });
+    others = [...a0.inputs.values()].filter((i) => i.state !== 'disconnected' && !/fm-1|felucca|ota-|sinco|composite|usb-midi/i.test(i.name || '')).map((i) => i.name);
+  } catch (_) { inote('Il browser non ha dato il permesso per l’USB-MIDI (SysEx): consentilo e riprova.'); return; }
+  if (others.length && !confirm(`Sono collegati altri dispositivi MIDI: ${others.join(', ')}.\n\nMeglio scollegarli PRIMA di installare. Continuo lo stesso?`)) return;
+  if (!confirm(`Installare OCTO ${VERSION} sull’FM-1 collegato?\n\nIl firmware attuale viene sostituito; i preset di GRANA e VIRGO restano in memoria.\n\nFinché non è finito (circa due minuti): non scollegare il cavo, non toccare altri dispositivi USB o MIDI e RESTA SU QUESTA SCHEDA.`)) return;
+  installing = true;
+  $('install').disabled = $('download').disabled = true;
+  const bar = $('progress'), fill = $('progressFill');
+  bar.style.display = 'block'; fill.style.width = '0';
+  const image = logicalImage(pkg), total = Math.ceil(image.length / 512);
+  const step = (s, x) => {
+    if (s === 'start') inote(`Trovato ${x}: preparo l’aggiornamento…`);
+    else if (s === 'verify') inote(`L’FM-1 controlla il pacchetto (${x})…`);
+    else if (s === 'loader') inote('Si avvia il caricatore di aggiornamento…');
+    else if (s === 'write') { const p = Math.min(100, x / total * 100); fill.style.width = p + '%'; inote(`Scrittura: ${Math.round(p)}%`); }
+    else if (s === 'reboot') inote('Fatto, l’FM-1 si riavvia…');
+    else if (s === 'done') { fill.style.width = '100%'; inote(`Installato: l’FM-1 ora esegue ${x}. Buone immersioni.`); }
+  };
+  let access = null, wake = null;
+  const away = () => { document.title = document.hidden ? '⚠ AGGIORNAMENTO IN CORSO – torna qui' : TITLE0; };
+  const leave = (e) => { e.preventDefault(); e.returnValue = ''; };
+  document.addEventListener('visibilitychange', away);
+  window.addEventListener('beforeunload', leave);
+  $('installWarn').style.display = 'block';
+  try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (_) {}
+  try {
+    access = await navigator.requestMIDIAccess({ sysex: true });
+    const up = new Updater(access, () => {});
+    if (!(await up.resume(image, step, product))) await up.install(image, product, step);
+  } catch (err) {
+    inote(err && err.code ? ERR[err.code] || err.message : 'Il browser non ha dato il permesso per l’USB-MIDI (SysEx): consentilo e riprova.');
+    if (access && err && ['lost', 'stopped', 'noloader', 'noreturn'].includes(err.code)) await waitAndResume(access, image, step, product);
+  } finally {
+    installing = false;
+    $('install').disabled = $('download').disabled = false;
+    document.removeEventListener('visibilitychange', away);
+    window.removeEventListener('beforeunload', leave);
+    document.title = TITLE0;
+    $('installWarn').style.display = 'none';
+    try { if (wake) await wake.release(); } catch (_) {}
+  }
+});
+let resumeCancel = false;
+$('resumeStop').addEventListener('click', () => { resumeCancel = true; });
+async function waitAndResume(access, image, step, product) {
+  resumeCancel = false;
+  $('resumeBox').style.display = 'flex';
+  const t0 = Date.now();
+  try {
+    while (!resumeCancel && Date.now() - t0 < 600000) {
+      inote(`In attesa dell’FM-1: ricollega il cavo SENZA spegnerlo; appena ricompare riprendo da solo (ancora ${Math.ceil((600000 - (Date.now() - t0)) / 60000)} min).`);
+      await new Promise((r) => setTimeout(r, 3000));
+      try { const up = new Updater(access, () => {}); if (await up.resume(image, step, product)) return; }
+      catch (err) { if (err && err.code === 'mismatch') { inote(ERR.mismatch); return; } }
+    }
+    inote(resumeCancel ? 'Attesa interrotta.' : 'L’FM-1 non è ricomparso: tieni premuto OCT− mentre lo accendi e reinstalla.');
+  } finally { $('resumeBox').style.display = 'none'; }
+}
+
+/* ---- the FM-1 over USB, for the presets */
+async function fm1Ports() {
+  if (!navigator.requestMIDIAccess) throw new Error('questo browser non parla MIDI: usa Chrome o Edge');
+  const acc = await navigator.requestMIDIAccess({ sysex: true }), outs = [...acc.outputs.values()], pairs = [];
+  for (const i of acc.inputs.values()) {
+    if (!/fm-1|felucca|sinco|usb-midi|composite|m-vave/i.test(i.name || '')) continue;
+    const o = outs.find((x) => x.name === i.name && x.state !== 'disconnected');
+    if (o) pairs.push({ i, o });
+  }
+  if (!pairs.length) throw new Error('non trovo l’FM-1: collegalo via USB e accendilo con OCTO');
+  return pairs;
+}
+function sxSession(pairs) {
+  const got = [];
+  const fs = pairs.map(({ i }) => { const f = (m) => { const d = m.data; if (d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x47 && d[3] === 0x52) got.push([d, i]); }; i.addEventListener('midimessage', f); return [i, f]; });
+  const wait = (match, ms) => new Promise((res) => {
+    const t0 = performance.now();
+    const look = () => {
+      const k = got.findIndex(([d]) => match(d) );
+      if (k >= 0) { res(got.splice(k, 1)[0]); return; }
+      if (performance.now() - t0 > ms) { res(null); return; }
+      setTimeout(look, 2);
+    };
+    look();
+  });
+  return { wait, stop: () => fs.forEach(([i, f]) => i.removeEventListener('midimessage', f)) };
+}
+/* ================================================================== the simulator: octo.c in WebAssembly */
+const WASM_B64 = "__WASM_B64__";
+const v8 = (n, a) => [0, 1, 2, 3].map((i) => `${n} ${a + i}`), v4 = (n) => ['1-2', '3-4', '5-6', '7-8'].map((p) => `${n} ${p}`);
+const PAGEK = [v8('TUNE', 1), v8('TUNE', 5), v8('LEVEL', 1), v8('LEVEL', 5), v8('MOD', 1), v8('MOD', 5), v4('TEMPO'), v4('FORMA'), v4('INCR.'), v4('SORG.'),
+  ['LFO A', 'LFO B', 'UNIONE', 'VIBRATO'], ['DELAY 1', 'DELAY 2', 'RITORNO', 'MIX'], ['MOD 1', 'MOD 2', 'CHI', 'SCAMBIO'], ['DRIVE', 'MIX', 'TONO', 'RETROAZ.'],
+  ['MANI', 'DURATA', 'CASO', 'DERIVA'], ['VOLUME', 'LARGH.', 'TASTI', '–'], ['CANALE', 'LUCE', 'GRANDE', 'HOLD PR.'], ['VOCI', '–', '–', '–']];
+let node = null, ctx = null, keysMask = 0, engineOn = false, mode = -1, cur = -1, presets = null;
+const send = (m) => { if (node) node.port.postMessage(m); };
+const sn = (t) => { $('simNote').textContent = t; };
+function knob(el, label, sub, onTurn) {
+  el.innerHTML = `<b>${label}</b><div class="dial" tabindex="0" role="slider" aria-label="${label}"></div><span>${sub}</span>`;
+  const dial = el.children[1];
+  let ang = 0, y0 = null, acc = 0;
+  const turn = (d) => { onTurn(d); ang += d * 15; dial.style.setProperty('--a', ang + 'deg'); };
+  dial.addEventListener('pointerdown', (e) => { y0 = e.clientY; acc = 0; dial.setPointerCapture(e.pointerId); dial.focus(); });
+  dial.addEventListener('pointermove', (e) => { if (y0 === null) return; acc += y0 - e.clientY; y0 = e.clientY; while (acc >= 6) { turn(1); acc -= 6; } while (acc <= -6) { turn(-1); acc += 6; } });
+  const up = () => { y0 = null; }; dial.addEventListener('pointerup', up); dial.addEventListener('pointercancel', up);
+  dial.addEventListener('wheel', (e) => { e.preventDefault(); turn(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+  dial.addEventListener('keydown', (e) => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { turn(d); e.preventDefault(); e.stopPropagation(); } });
+  return el.lastChild;
+}
+let masterV = 80;
+const sendMaster = () => { const v = masterV / 100; send({ type: 'master', q15: Math.round(32767 * v * v) }); };
+const mlab = knob($('kMaster'), 'MASTER', '80', (d) => { masterV = Math.max(0, Math.min(100, masterV + 2 * d)); mlab.textContent = masterV; sendMaster(); });
+knob($('kSelect'), 'SELECT', 'pagine', (d) => send({ type: 'enc', id: 0, d }));
+knob($('kPresets'), 'PRESETS', 'preset', (d) => send({ type: 'enc', id: 6, d }));
+knob($('kAlgo'), 'ALGORITHM', 'accordature', (d) => send({ type: 'enc', id: 1, d }));
+const klab = [];
+for (let i = 0; i < 4; i++) { const d = document.createElement('div'); d.className = 'kn'; $('k4').appendChild(d); klab.push(knob(d, 'KNOB ' + (i + 1), PAGEK[0][i], (dd) => send({ type: 'enc', id: 2 + i, d: dd }))); }
+const BTN = [[2, 'FX'], [3, 'SEL'], [4, 'ENV'], [5, 'LFO'], [6, 'EDIT'], [7, 'GLO'], [8, 'HOME'], [9, 'SAVE'], [10, 'ARP'], [11, 'SEQ'], [12, 'PLAY'], [13, 'REC']];
+const BHELP = { 0: 'Un’ottava sotto.', 1: 'Un’ottava sopra.', 2: 'FX: delay, modulazione del delay, distorsione.', 3: 'SEL: i livelli delle voci.', 4: 'ENV: tempo e forma delle coppie.', 5: 'LFO: i due LFO.', 6: 'EDIT: la modulazione delle voci.', 7: 'GLO: audio, MIDI, sistema.',
+  8: 'HOME: l’intonazione delle voci. Tenuto premuto: silenzio.', 9: 'SAVE: scegli il posto con PRESETS, il nome con i knob, poi ancora SAVE (tenuto, se il posto è occupato).', 10: 'ARP: le mani automatiche.', 11: 'SEQ: incrocio e sorgente delle coppie.', 12: 'PLAY: le mani suonano da sole.', 13: 'REC: HOLD su tutte le voci, o su nessuna.' };
+const HINT0 = 'Tocca gli otto tasti a sinistra; quelli a destra tengono la voce accesa.';
+$('hint').textContent = HINT0;
+const btnEl = new Map();
+function wireBtn(b, id) {
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('down'); $('hint').textContent = BHELP[id]; send({ type: 'button', id, down: 1 }); });
+  const up = () => { if (b.classList.contains('down')) { b.classList.remove('down'); send({ type: 'button', id, down: 0 }); } };
+  b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
+  b.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); e.stopPropagation(); send({ type: 'button', id, down: 1 }); } });
+  b.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') send({ type: 'button', id, down: 0 }); });
+  btnEl.set(id, b);
+}
+for (const [id, l] of BTN) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pb' + (id === 12 ? ' play' : ''); b.textContent = l; $('btns').appendChild(b); wireBtn(b, id); }
+wireBtn($('b0'), 0); wireBtn($('b1'), 1);
+const WHITE = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26], PC = ['#ff7d5c', '#ffc94d', '#3fe0c0', '#a98cff'];
+const BLACK = { 1: ['1+2', 0], 5: ['3+4', 1], 8: ['5+6', 2], 10: ['7+8', 3], 3: ['tutte', -1], 13: ['lascia', -1], 15: ['H 1+2', 0], 17: ['H 3+4', 1], 22: ['H 5+6', 2], 25: ['H 7+8', 3], 20: ['H tutte', -1] };
+const COMP = { a: 7, w: 8, s: 9, e: 10, d: 11, f: 12, t: 13, g: 14, y: 15, h: 16, u: 17, j: 18, k: 19, o: 20, l: 21, p: 22 };
+const ORG = {}; [...'asdfghjk'].forEach((c, i) => { ORG[c] = WHITE[i]; }); [...'qwertyui'].forEach((c, i) => { ORG[c] = WHITE[8 + i]; });
+const keyEl = [];
+{
+  let wi = 0; const W = 100 / 16;
+  for (let k = 0; k < 27; k++) {
+    const b = !WHITE.includes(k), el = document.createElement('div');
+    const x = b ? wi - 0.5 : wi++;
+    el.className = 'k' + (b ? ' b' : '');
+    el.style.left = (x * W + W * 0.08) + '%'; el.style.width = (W * 0.84) + '%';
+    el.style.top = b ? '10px' : '88px'; el.style.height = '72px';
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); keyDown(k); });
+    el.addEventListener('pointerup', () => keyUp(k)); el.addEventListener('pointercancel', () => keyUp(k));
+    $('kbd').appendChild(el); keyEl.push(el);
+  }
+}
+function labels() {
+  for (let k = 0; k < 27; k++) {
+    const el = keyEl[k], w = WHITE.indexOf(k), map = mode === 0 ? ORG : COMP, ck = Object.keys(map).find((c) => map[c] === k);
+    let t = '', c = '#f0a544';
+    if (mode === 0) { if (w >= 0) { t = w < 8 ? w + 1 : 'H' + (w - 7); c = PC[(w % 8) >> 1]; } else if (BLACK[k]) { t = BLACK[k][0]; if (BLACK[k][1] >= 0) c = PC[BLACK[k][1]]; } }
+    el.style.setProperty('--c', c);
+    el.innerHTML = `<i>${t}${ck ? `<small>${ck.toUpperCase()}</small>` : ''}</i>`;
+  }
+}
+mode = 0; labels();
+const downAt = [];                            /* a quick tap lasts 40 ms at least: the engine looks at the keys once a block */
+function keyDown(k) { downAt[k] = performance.now(); keysMask |= 1 << k; send({ type: 'keys', mask: keysMask }); }
+function keyUp(k) {
+  const at = downAt[k], left = 40 - (performance.now() - at), up = () => { if (downAt[k] !== at) return; keysMask &= ~(1 << k); send({ type: 'keys', mask: keysMask }); };
+  if (left > 0) setTimeout(up, left); else up();
+}
+const tap = (id) => { send({ type: 'button', id, down: 1 }); setTimeout(() => send({ type: 'button', id, down: 0 }), 60); };
+const heldC = new Map();
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey || !engineOn) return;
+  const c = e.key.toLowerCase(), map = mode === 0 ? ORG : COMP;
+  if (e.repeat) return;
+  if (c in map) { keyDown(map[c]); heldC.set(c, map[c]); e.preventDefault(); }
+  else if (c === 'z') tap(0); else if (c === 'x') tap(1);
+  else if (c === 'enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); tap(12); }
+});
+window.addEventListener('keyup', (e) => { const c = e.key.toLowerCase(); if (heldC.has(c)) { keyUp(heldC.get(c)); heldC.delete(c); } });
+window.addEventListener('blur', () => { heldC.clear(); keysMask = 0; send({ type: 'keys', mask: 0 }); });
+const lcd = $('lcd').getContext('2d'), img = lcd.createImageData(240, 240);
+lcd.fillStyle = '#060a0e'; lcd.fillRect(0, 0, 240, 240);
+function drawFb(fb) { const d = img.data; for (let i = 0; i < 57600; i++) { const c = fb[i]; d[4 * i] = ((c >> 11) & 31) * 255 / 31; d[4 * i + 1] = ((c >> 5) & 63) * 255 / 63; d[4 * i + 2] = (c & 31) * 255 / 31; d[4 * i + 3] = 255; } lcd.putImageData(img, 0, 0); }
+let lastPage = -1;
+function showState(leds, state) {
+  for (const [id, b] of btnEl) { b.classList.toggle('on', leds[id] === 2); b.classList.toggle('green', id === 12 && leds[63] === 2); }
+  for (let k = 0; k < 27; k++) keyEl[k].classList.toggle('lit', leds[14 + k] === 2);
+  const page = state & 31, m = state >> 5 & 3, c = state >> 16 & 63;
+  if (page !== lastPage && PAGEK[page]) { lastPage = page; for (let i = 0; i < 4; i++) klab[i].textContent = PAGEK[page][i]; }
+  if (m !== mode) { mode = m; labels(); }
+  if (c !== cur) { cur = c; markCur(); }
+}
+function loadStore() { try { const s = localStorage.getItem('octo.store'); if (s) return b64bytes(s); } catch (_) {} return null; }
+function saveStore(u8) { try { let s = ''; for (const b of u8) s += String.fromCharCode(b); localStorage.setItem('octo.store', btoa(s)); } catch (_) {} }
+function onEngine(d) {
+  if (d.type === 'ready') { $('power').remove(); engineOn = true; sendMaster(); sn(''); }
+  else if (d.type === 'presets') { presets = d.p; listPresets(); }
+  else if (d.type === 'frame') { if (d.fb) drawFb(d.fb); showState(d.leds, d.state); if (d.store) saveStore(d.store); }
+}
+function startOnPage() {
+  const code = $('worklet').textContent.replace(/currentTime/g, 'now()');
+  let Cls = null;
+  class Shim { constructor() { this.port = { postMessage: (m) => onEngine(m), onmessage: null }; } }
+  new Function('AudioWorkletProcessor', 'registerProcessor', 'now', code)(Shim, (_n, c) => { Cls = c; }, () => ctx.currentTime);
+  const proc = new Cls(), sp = ctx.createScriptProcessor(1024, 0, 2);
+  sp.onaudioprocess = (ev) => proc.process([], [[ev.outputBuffer.getChannelData(0), ev.outputBuffer.getChannelData(1)]]);
+  sp.connect(ctx.destination);
+  node = { port: { postMessage: (m) => proc.msg(m) }, keep: sp };
+}
+$('power').addEventListener('click', async () => {
+  try {
+    ctx = new AudioContext({ sampleRate: 44100, latencyHint: 'interactive' });
+    await ctx.resume();
+    try {
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([$('worklet').textContent], { type: 'application/javascript' })));
+      node = new AudioWorkletNode(ctx, 'octo', { numberOfInputs: 0, outputChannelCount: [2] });
+      node.connect(ctx.destination);
+      node.port.onmessage = (ev) => onEngine(ev.data);
+    } catch (_) { startOnPage(); }
+    node.port.postMessage({ type: 'wasm', bytes: b64bytes(WASM_B64), store: loadStore() });
+    if (navigator.requestMIDIAccess) navigator.requestMIDIAccess().then((acc) => {
+      for (const i of acc.inputs.values()) if (!/fm-1|felucca/i.test(i.name || '')) i.addEventListener('midimessage', (m) => { const [a, b, c] = m.data; if (a < 0xF0) send({ type: 'midi', st: a, d1: b || 0, d2: c || 0 }); });
+    }).catch(() => {});
+  } catch (err) { sn('Non riesco ad avviare l’audio: ' + err.message + '. Prova con Chrome o Edge aggiornati.'); }
+});
+
+/* ---- the presets: 48 records of 256 bytes, as the FM-1 keeps them */
+const pn = (t) => { $('pNote').textContent = t; };
+const rec = (i) => presets.subarray(256 * i, 256 * i + 256);
+const valid = (r) => r[0] === 0x4F && r[1] === 1 && r[2] === 64 && r[3] === 1;
+const pname = (r) => { if (!valid(r)) return ''; let s = ''; for (let k = 4; k < 16 && r[k]; k++) s += String.fromCharCode(r[k]); return s || 'SENZA NOME'; };
+function listPresets() {
+  $('plist').innerHTML = '';
+  for (let i = 0; i < 48; i++) {
+    const li = document.createElement('li'), b = document.createElement('button'), n = pname(rec(i));
+    b.type = 'button'; b.className = n ? '' : 'empty'; b.innerHTML = `<em>${i + 1}</em>`; b.append(n || 'vuoto'); b.disabled = !n;
+    b.addEventListener('click', () => { send({ type: 'midi', st: 0xC0, d1: i, d2: 0 }); });
+    li.appendChild(b); $('plist').appendChild(li);
+  }
+  markCur();
+}
+function markCur() { [...$('plist').children].forEach((li, i) => li.firstChild.classList.toggle('cur', i === cur)); }
+const needSim = () => { if (presets) return false; pn('Prima accendi il simulatore: è lui che tiene i preset.'); return true; };
+$('pSave').addEventListener('click', () => {
+  if (needSim()) return;
+  const f = new Uint8Array(8 + presets.length); f.set([0x4F, 0x43, 0x54, 0x50, 1, 48, 0, 0]); f.set(presets, 8);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([f])); a.download = 'preset-octo.octp'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
+$('pOpen').addEventListener('click', () => { if (!needSim()) $('pFile').click(); });
+$('pFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const b = new Uint8Array(await f.arrayBuffer());
+  if (b.length !== 8 + 48 * 256 || String.fromCharCode(...b.subarray(0, 4)) !== 'OCTP') { pn('Questo file non contiene preset di OCTO.'); return; }
+  if (!confirm('Aprire questi 48 preset? Prendono il posto di quelli nel simulatore.')) return;
+  send({ type: 'pset', p: b.slice(8) }); pn('Preset aperti nel simulatore.');
+});
+async function octoLink(S, pairs) {
+  pairs.forEach(({ o }) => o.send([...HDR, 0x30, 0xF7]));
+  const r = await S.wait((d) => d[4] === 0x31, 2500);
+  if (!r) throw new Error('l’FM-1 non risponde come OCTO: controlla che sia installato e acceso');
+  return pairs.find((p) => p.i === r[1]) || pairs[0];
+}
+$('pGet').addEventListener('click', async () => {
+  if (needSim()) return;
+  try {
+    if (!confirm('Prendere i preset dall’FM-1? Sostituiscono quelli nel simulatore.')) return;
+    const pairs = await fm1Ports(), S = sxSession(pairs);
+    try {
+      const l = await octoLink(S, pairs), p = new Uint8Array(48 * 256).fill(0xFF);
+      l.o.send([...HDR, 0x21, 0xF7]);
+      for (let k = 0; k < 48; k++) {
+        const r = await S.wait((d) => d[4] === 0x22 && d[5] === k, 4000);
+        if (!r) throw new Error(`il preset ${k + 1} non è arrivato`);
+        for (let j = 0; j < 256; j++) p[256 * k + j] = r[0][6 + 2 * j] << 4 | r[0][7 + 2 * j];
+        if (!valid(p.subarray(256 * k, 256 * k + 256)) && k < 16) p.set([0x4F, 1, 64, 0xE5], 256 * k);
+        pn(`Preset ${k + 1} di 48…`);
+      }
+      send({ type: 'pset', p }); pn('I preset dell’FM-1 sono nel simulatore.');
+    } finally { S.stop(); }
+  } catch (err) { pn('Non riuscito: ' + err.message + '.'); }
+});
+$('pSend').addEventListener('click', async () => {
+  if (needSim()) return;
+  try {
+    if (!confirm('Mandare i 48 preset all’FM-1? Sostituiscono quelli che ci sono ora in OCTO.')) return;
+    const pairs = await fm1Ports(), S = sxSession(pairs);
+    try {
+      const l = await octoLink(S, pairs);
+      for (let k = 0; k < 48; k++) {
+        const m = new Uint8Array(7 + 512), r = rec(k);
+        m.set([...HDR, 0x23, k]); for (let j = 0; j < 256; j++) { m[6 + 2 * j] = r[j] >> 4; m[7 + 2 * j] = r[j] & 15; } m[6 + 512] = 0xF7;
+        let ok = null;
+        for (let t = 0; t < 3 && !ok; t++) { l.o.send(m); ok = await S.wait((d) => d[4] === 0x26 && d[5] === k, 2000); }
+        if (!ok) throw new Error(`l’FM-1 non ha confermato il preset ${k + 1}`);
+        pn(`Preset ${k + 1} di 48…`);
+      }
+      l.o.send([...HDR, 0x24, 0xF7]); await S.wait((d) => d[4] === 0x25, 3000);
+      pn('I 48 preset sono sull’FM-1. Aspetta tre secondi prima di spegnerlo.');
+    } finally { S.stop(); }
+  } catch (err) { pn('Non riuscito: ' + err.message + '.'); }
+});
+</script>
+</body>
+</html>
