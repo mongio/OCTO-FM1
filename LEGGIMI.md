@@ -5,7 +5,7 @@ Otto voci libere in quattro coppie: un drone synth per **M-VAVE FM-1**, di Mario
 
 ![TUNE](docs/shots/tune.png) ![SORGENTE](docs/shots/sorgente.png) ![MANI](docs/shots/mani.png)
 
-**Versione 0.1.0, la prima.** Provata nell'emulatore del chip (fm1-emu); la prova su un FM-1 vero è in corso.
+**Versione 0.1.0, la prima.** Provata su un FM-1 vero il 24/12/2026 e nell'emulatore del chip (fm1-emu).
 
 ## Che cos'è
 
@@ -155,8 +155,8 @@ Da USB e dalla presa TRS, su tutti i canali o su uno solo.
 
 ## Limiti della 0.1.0
 
-- Le misure vengono dall'emulatore: 2,8 ms per blocco audio su 5,8 con otto voci e quasi tutto al massimo. Il valore vero si legge in SISTEMA.
-- Installazione e scambio dei preset via USB sono ancora da confermare sull'FM-1 vero.
+- Nell'emulatore il motore usa 2,8 ms per blocco audio su 5,8, con otto voci e quasi tutto al massimo. Sull'FM-1 vero ogni tanto si vede un picco di CPU, senza conseguenze gravi: da guardare per la prossima versione. Il carico si legge in SISTEMA.
+- Lo scambio dei preset via USB è ancora da confermare sull'FM-1 vero.
 - Niente Bluetooth e niente sincronia al clock MIDI.
 - Lo schermo è solo in italiano.
 

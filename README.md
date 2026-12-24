@@ -5,7 +5,7 @@ Eight free voices in four pairs: a drone synthesizer for the **M-VAVE FM-1**, by
 
 ![TUNE](docs/shots/tune.png) ![SORGENTE](docs/shots/sorgente.png) ![MANI](docs/shots/mani.png)
 
-**Version 0.1.0, the first one.** Tested in the chip emulator (fm1-emu); testing on a real FM-1 is under way.
+**Version 0.1.0, the first one.** Tested on a real FM-1 on 24 December 2026 and in the chip emulator (fm1-emu).
 
 ## What it is
 
@@ -116,8 +116,8 @@ USB and TRS, on all channels or one. In ORGANICO: notes 36–43 play voices 1–
 
 ## Limits of 0.1.0
 
-- CPU figures come from the emulator: 2.8 ms per audio block out of 5.8 with eight voices and nearly everything at maximum.
-- Install and preset transfer over USB are still to be confirmed on a real FM-1.
+- In the emulator the engine takes 2.8 ms per audio block out of 5.8, with eight voices and nearly everything at maximum. A real FM-1 now and then shows a CPU spike, with no serious effect: to be looked into for the next version.
+- Preset transfer over USB is still to be confirmed on a real FM-1.
 - No Bluetooth, no MIDI clock sync. The display is in Italian only.
 
 ## Building
